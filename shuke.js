@@ -1220,7 +1220,6 @@
     var basketW = 92 * G.dpr;
     var skin = curSkin();
     if (typeof G.lastCatX !== 'number') G.lastCatX = G.catX;
-    var dir = G.catX > G.lastCatX + 0.003 ? 'E' : G.catX < G.lastCatX - 0.003 ? 'W' : 'idle';
     G.lastCatX = G.catX;
 
     for (var i = G.items.length - 1; i >= 0; i--) {
@@ -1266,7 +1265,7 @@
       if (it.y > 1.1) G.items.splice(i, 1);
     }
 
-    drawNeko(ctx, catX, catY, 84 * G.dpr, dirFrame, skin);
+    drawNeko(ctx, catX, catY, 84 * G.dpr, null, skin);
 
     // 接住粒子
     for (var pi = G.particles.length - 1; pi >= 0; pi--) {
