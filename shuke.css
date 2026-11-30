@@ -613,3 +613,6 @@ body::before{
 .mycat-pick.on{background:linear-gradient(135deg,#9B6BFF,#FF6B9D);color:#fff;border-color:transparent}
 
 .sk-btn.gem{background:linear-gradient(135deg,#5DCAA5,#378ADD);color:#fff;font-weight:700}
+
+.mycat-del{flex:none;width:28px;height:28px;border:none;border-radius:8px;background:rgba(232,90,90,.12);font-size:13px;cursor:pointer;opacity:.7}
+.mycat-del:active{opacity:1;background:rgba(232,90,90,.3)}

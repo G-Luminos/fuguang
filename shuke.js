@@ -1804,6 +1804,44 @@
     }
     return cats.filter(function (c) { return c.kind === 'pixel'; })[0] || cats[0];
   }
+  /* 英雄区只放照片猫；像素猫变成独立桌宠 */
+  function photoCompanionCat() {
+    var cats = approvedCats();
+    if (!cats.length) return null;
+    if (SAVE.activeCatId) {
+      var pick = cats.filter(function (c) { return c.id === SAVE.activeCatId; })[0];
+      if (pick && pick.kind !== 'pixel') return pick;
+    }
+    return cats.filter(function (c) { return c.kind !== 'pixel'; })[0] || null;
+  }
+  function pixelCompanionCat() {
+    var cats = approvedCats();
+    if (!cats.length) return null;
+    if (SAVE.activeCatId) {
+      var pick = cats.filter(function (c) { return c.id === SAVE.activeCatId; })[0];
+      if (pick && pick.kind === 'pixel') return pick;
+    }
+    return cats.filter(function (c) { return c.kind === 'pixel'; })[0] || null;
+  }
+  /* 像素桌宠数据出口（shuke-pixel.js 读取） */
+  function publishPixelCat() {
+    var pc = pixelCompanionCat();
+    window.SkPixelCatData = pc ? { cat: pc } : null;
+    if (window.SkPixelPet && window.SkPixelPet.refresh) window.SkPixelPet.refresh();
+  }
+  /* 删除自己的猫 */
+  function deleteCat(id) {
+    var c = myCats.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    if (!confirm('删掉「' + c.name + '」？（不可恢复）')) return;
+    catsRpc('delete', { id: id, owner_nick: SAVE.cloud.nick || SAVE.user.name }).then(function (r) {
+      if (r && r.ok) {
+        if (SAVE.activeCatId === id) SAVE.activeCatId = '';
+        toast('已删除');
+        loadMyCats();
+      } else toast('删除失败：' + (r && r.error || ''));
+    });
+  }
   function setActiveCat(id) {
     SAVE.activeCatId = id;
     saveLocal(SAVE);
@@ -1824,7 +1862,7 @@
   function renderCompanion() {
     var el = $('skCompanion');
     if (!el) return;
-    var cat = approvedCat();
+    var cat = photoCompanionCat();
     if (!cat || SAVE.hideCompanion) { el.style.display = 'none'; return; }
     el.style.display = '';
     var imgs = [cat.image].concat(cat.extra_images || []);
@@ -1999,15 +2037,17 @@
         var actBtn = c.status === 'approved'
           ? '<button class="mycat-pick' + (isActive ? ' on' : '') + '" onclick="SK.setActiveCat(\'' + c.id + '\')">' + (isActive ? '当前伙伴 ✓' : '设为伙伴') + '</button>'
           : '';
+        var delBtn = '<button class="mycat-del" onclick="SK.deleteCat(\'' + c.id + '\')" title="删除">🗑</button>';
         return '<div class="mycat-row">' +
           '<img src="' + c.image + '" class="mycat-ava">' +
           '<div class="mycat-info"><b>' + esc(c.name) + '</b><small>' + (c.kind === 'pixel' ? '像素形象 · 可串门' : c.kind === 'ai' ? '会动的形象' : c.kind === 'custom' ? '自定义形象' : '照片') + ' · ' + c.likes + ' ❤️</small></div>' +
           '<span class="mycat-st ' + cls + '">' + st + '</span>' +
-          actBtn +
+          actBtn + delBtn +
         '</div>';
       }).join('');
     }
     renderTiers();
+    publishPixelCat();
   }
 
   /* 三层闸：AI 成就解锁 / 星钻月限 */
@@ -2177,7 +2217,7 @@
       farmPlant: farmPlant, farmDoPlant: farmDoPlant, farmWater: farmWater, farmHarvest: farmHarvest,
       uploadCat: uploadCat, pickCatFilter: pickCatFilter, requestAiCat: requestAiCat, requestCustomCat: requestCustomCat,
       likeCat: likeCat, farmCatWater: farmCatWater, loadMyCats: loadMyCats,
-      setActiveCat: setActiveCat, toggleCompanion: toggleCompanion
+      setActiveCat: setActiveCat, toggleCompanion: toggleCompanion, deleteCat: deleteCat
     };
 
     document.querySelectorAll('.sk-tab').forEach(function (t) {
