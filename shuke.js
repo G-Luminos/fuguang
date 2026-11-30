@@ -872,7 +872,11 @@
     input.type = 'file';
     input.accept = 'image/*';
     input.multiple = true;
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    document.body.appendChild(input);
     input.onchange = function () {
+      setTimeout(function () { input.remove(); }, 30000);
       var files = Array.from(input.files || []).slice(0, 4);
       if (!files.length) return;
       toast('处理图片中…');
@@ -1773,8 +1777,12 @@
     var input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    document.body.appendChild(input);
     input.onchange = function () {
       var f = input.files && input.files[0];
+      setTimeout(function () { input.remove(); }, 30000);
       if (!f) return;
       showLoading && showLoading('⏳ 处理图片中…');
       if (!window.MediaUtil) { toast('图片组件没加载好，刷新再试'); return; }
