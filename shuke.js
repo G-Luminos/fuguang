@@ -940,7 +940,7 @@
     SAVE.visitDate = t;
     if (Math.random() > 0.35) return;
     catsRpc('plaza', {}).then(function (r) {
-      var rows = ((r.ok && r.rows) || []).filter(function (c) { return c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name); });
+      var rows = ((r.ok && r.rows) || []).filter(function (c) { return c.kind === 'pixel' && c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name); });
       if (!rows.length) return;
       var cat = rows[Math.floor(Math.random() * rows.length)];
       var roll = Math.random();
@@ -1059,6 +1059,7 @@
 
   function renderMe() {
     loadMyCats();
+    startCompanionIdle();
     $('skMeName').textContent = SAVE.cloud.nick || (SAVE.user.name + '（本地）');
     $('skMeLevel').textContent = 'Lv.' + SAVE.user.level;
     $('skMePoints').textContent = nfmt(SAVE.user.points);
@@ -1543,6 +1544,7 @@
       closeRename();
       renderAll();
       loadMyCats();
+    startCompanionIdle();
       loadLeaderboard();
       toast('名字改好啦：' + d.nickname);
     }).catch(function (e) {
@@ -1765,8 +1767,31 @@
     });
   }
 
+  function approvedCats() {
+    return myCats.filter(function (c) { return c.status === 'approved'; });
+  }
   function approvedCat() {
-    return myCats.filter(function (c) { return c.status === 'approved'; })[0] || null;
+    var cats = approvedCats();
+    if (!cats.length) return null;
+    if (SAVE.activeCatId) {
+      var pick = cats.filter(function (c) { return c.id === SAVE.activeCatId; })[0];
+      if (pick) return pick;
+    }
+    return cats.filter(function (c) { return c.kind === 'pixel'; })[0] || cats[0];
+  }
+  function setActiveCat(id) {
+    SAVE.activeCatId = id;
+    saveLocal(SAVE);
+    renderMyCats();
+    renderCompanion();
+    var c = myCats.filter(function (x) { return x.id === id; })[0];
+    toast('已换上「' + (c ? c.name : '') + '」做伙伴');
+  }
+  function toggleCompanion() {
+    SAVE.hideCompanion = !SAVE.hideCompanion;
+    saveLocal(SAVE);
+    renderMyCats();
+    renderCompanion();
   }
 
   /* 首页伙伴展示 */
@@ -1775,12 +1800,14 @@
     var el = $('skCompanion');
     if (!el) return;
     var cat = approvedCat();
-    if (!cat) { el.style.display = 'none'; return; }
+    if (!cat || SAVE.hideCompanion) { el.style.display = 'none'; return; }
     el.style.display = '';
     var imgs = [cat.image].concat(cat.extra_images || []);
-    el.innerHTML = imgs.map(function (u, i) {
+    el.innerHTML = '<div class="cp-bubble" id="cpBubble"></div>' + imgs.map(function (u, i) {
       return '<img src="' + u + '" class="cp-img' + (i === 0 ? ' on' : '') + '">';
     }).join('') + '<span class="cp-name">' + esc(cat.name) + '</span>';
+    el.dataset.catName = cat.name;
+    el.dataset.catKind = cat.kind;
     clearInterval(companionTimer);
     if (imgs.length > 1) {
       var idx = 0;
@@ -1790,6 +1817,40 @@
       }, 1600);
     }
   }
+
+  /* 伙伴说话（小气泡） */
+  function companionSay(text, ms) {
+    var b = $('cpBubble');
+    if (!b || SAVE.hideCompanion) return;
+    b.textContent = text;
+    b.classList.add('show');
+    clearTimeout(companionSay._t);
+    companionSay._t = setTimeout(function () { b.classList.remove('show'); }, ms || 3500);
+  }
+
+  /* 伙伴闲聊：偶尔冒一句话，也会接舒克的话 */
+  var CP_LINES = [
+    '喵～', '想出去玩…', '今天天气不错喵', '盯——', '舒克在干嘛呀',
+    '我也想吃小鱼干', '嘿嘿，我是来监督你的'
+  ];
+  var CP_REPLIES = [
+    '说得对喵！', '我也是这么想的', '喵？', '好耶！', '困困…', '一起玩嘛'
+  ];
+  var cpIdleTimer = 0;
+  function startCompanionIdle() {
+    clearInterval(cpIdleTimer);
+    cpIdleTimer = setInterval(function () {
+      if (currentPage !== 'home' || SAVE.hideCompanion || document.hidden) return;
+      if (Math.random() < 0.5) return;
+      companionSay(CP_LINES[Math.floor(Math.random() * CP_LINES.length)], 3000);
+    }, 25000);
+  }
+  window.SkCompanion = {
+    say: companionSay,
+    reply: function () {
+      companionSay(CP_REPLIES[Math.floor(Math.random() * CP_REPLIES.length)], 3000);
+    }
+  };
 
   /* 上传：先选滤镜，再提交 */
   var catFilters = [
@@ -1849,6 +1910,7 @@
           closeSheet();
           toast('已提交审核，通过后就会出现在广场和主页 🐱');
           loadMyCats();
+    startCompanionIdle();
           if (window.ShukePet) window.ShukePet.say('你家猫咪好可爱！审核通过就能跟我一起玩啦', 4500);
         } else toast('提交失败：' + (r && r.error || ''));
       });
@@ -1876,16 +1938,26 @@
   function renderMyCats() {
     var el = $('myCatsList');
     if (!el) return;
+    var active = approvedCat();
+    var head = '<div class="mycat-vis">' +
+      '<span>主页显示伙伴</span>' +
+      '<button class="mycat-vis-btn' + (SAVE.hideCompanion ? '' : ' on') + '" onclick="SK.toggleCompanion()">' + (SAVE.hideCompanion ? '已隐藏' : '显示中') + '</button>' +
+    '</div>';
     if (!myCats.length) {
-      el.innerHTML = '<div class="sk-loading" style="padding:14px">还没有上传猫咪</div>';
+      el.innerHTML = head + '<div class="sk-loading" style="padding:14px">还没有上传猫咪</div>';
     } else {
-      el.innerHTML = myCats.map(function (c) {
+      el.innerHTML = head + myCats.map(function (c) {
         var st = c.status === 'approved' ? '✅ 已通过' : c.status === 'pending' ? '⏳ 审核中' : '❌ 未通过';
         var cls = c.status === 'approved' ? 'ok' : c.status === 'pending' ? 'wait' : 'no';
+        var isActive = active && active.id === c.id;
+        var actBtn = c.status === 'approved'
+          ? '<button class="mycat-pick' + (isActive ? ' on' : '') + '" onclick="SK.setActiveCat(\'' + c.id + '\')">' + (isActive ? '当前伙伴 ✓' : '设为伙伴') + '</button>'
+          : '';
         return '<div class="mycat-row">' +
           '<img src="' + c.image + '" class="mycat-ava">' +
-          '<div class="mycat-info"><b>' + esc(c.name) + '</b><small>' + (c.kind === 'pixel' ? '像素形象' : c.kind === 'ai' ? '会动的形象' : c.kind === 'custom' ? '自定义形象' : '照片') + ' · ' + c.likes + ' ❤️</small></div>' +
+          '<div class="mycat-info"><b>' + esc(c.name) + '</b><small>' + (c.kind === 'pixel' ? '像素形象 · 可串门' : c.kind === 'ai' ? '会动的形象' : c.kind === 'custom' ? '自定义形象' : '照片') + ' · ' + c.likes + ' ❤️</small></div>' +
           '<span class="mycat-st ' + cls + '">' + st + '</span>' +
+          actBtn +
         '</div>';
       }).join('');
     }
@@ -1932,6 +2004,7 @@
       if (r && r.ok) {
         toast('申请成功！生成好后会出现在这里');
         loadMyCats();
+    startCompanionIdle();
         if (window.ShukePet) window.ShukePet.say('好耶！你解锁了会动的形象，我帮你催爸爸画～', 4500);
       } else toast('申请失败：' + (r && r.error || ''));
     });
@@ -1953,6 +2026,7 @@
       if (r && r.ok) {
         toast('申请成功！小光会尽快安排');
         loadMyCats();
+    startCompanionIdle();
       } else {
         SAVE.user.gems += 30;
         SAVE.customGenMonth = '';
@@ -2060,7 +2134,8 @@
       admMark: admMark, admPay: admPay, admCat: admCat, admCatAi: admCatAi,
       farmPlant: farmPlant, farmDoPlant: farmDoPlant, farmWater: farmWater, farmHarvest: farmHarvest,
       uploadCat: uploadCat, pickCatFilter: pickCatFilter, requestAiCat: requestAiCat, requestCustomCat: requestCustomCat,
-      likeCat: likeCat, farmCatWater: farmCatWater, loadMyCats: loadMyCats
+      likeCat: likeCat, farmCatWater: farmCatWater, loadMyCats: loadMyCats,
+      setActiveCat: setActiveCat, toggleCompanion: toggleCompanion
     };
 
     document.querySelectorAll('.sk-tab').forEach(function (t) {
@@ -2095,6 +2170,7 @@
     loadLeaderboard();
     loadShop();
     loadMyCats();
+    startCompanionIdle();
     if (window.ShukeAssets) window.ShukeAssets.refresh(function () { renderCollection(); renderHome(); });
 
     setInterval(function () {

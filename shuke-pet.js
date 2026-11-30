@@ -246,6 +246,10 @@
       renderMsgs();
       setMood('happy', 1600);
       maybeDailyReward();
+      // 像素伙伴偶尔接话
+      if (window.SkCompanion && Math.random() < 0.4) {
+        setTimeout(function () { window.SkCompanion.reply(); }, 900);
+      }
     } catch (e) {
       thinking.remove();
       addMsg('cat', '喵…信号不太好，等一下再跟我说话好不好？');
@@ -432,7 +436,12 @@
       return;
     }
     var line = NOTIFY[kind];
-    if (line) { say(line, 4500); setMood('happy', 1500); }
+    if (line) {
+      say(line, 4500); setMood('happy', 1500);
+      if (window.SkCompanion && Math.random() < 0.5) {
+        setTimeout(function () { window.SkCompanion.reply(); }, 1000);
+      }
+    }
   }
 
   window.ShukePet = { say: say, setMood: setMood, refresh: refreshImages, gameNotify: gameNotify };
