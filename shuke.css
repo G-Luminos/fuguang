@@ -616,3 +616,26 @@ body::before{
 
 .mycat-del{flex:none;width:28px;height:28px;border:none;border-radius:8px;background:rgba(232,90,90,.12);font-size:13px;cursor:pointer;opacity:.7}
 .mycat-del:active{opacity:1;background:rgba(232,90,90,.3)}
+
+/* ===== 管理台页签 ===== */
+.sk-adm-tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.sk-adm-tab{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#9C8FC4;font-size:11px;font-weight:700;cursor:pointer}
+.sk-adm-tab.on{background:rgba(155,107,255,.2);border-color:rgba(155,107,255,.5);color:#C4B6E0}
+.sk-adm-logout{float:right;padding:4px 10px;border-radius:8px;border:none;background:rgba(232,90,90,.15);color:#E85A5A;font-size:10px;cursor:pointer}
+.sk-adm-act.adm-likes{gap:4px}
+.sk-adm-act.adm-likes input{width:52px;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#F2ECFF;font-size:12px;text-align:center}
+.sk-adm-del{background:rgba(232,90,90,.2) !important;color:#E85A5A !important}
+.adm-user-row{flex-direction:column;align-items:stretch !important;gap:8px}
+.sk-adm-user-fields{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}
+.sk-adm-user-fields label{display:flex;flex-direction:column;gap:2px;font-size:10px;color:#9C8FC4}
+.sk-adm-user-fields input{width:72px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#F2ECFF;font-size:12px}
+.sk-adm-user-fields button{padding:7px 14px;border:none;border-radius:8px;background:linear-gradient(135deg,#9B6BFF,#FF6B9D);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+
+/* ===== 菜园访客与合成 ===== */
+.farm-visitor{position:absolute;inset:auto -6px -6px auto;display:flex;flex-direction:column;align-items:center;gap:2px;z-index:5;cursor:pointer;animation:farmVisitorIn .4s}
+.farm-visitor img{width:44px;height:44px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}
+.farm-visitor span{font-size:9px;background:rgba(0,0,0,.75);color:#FFC24B;padding:2px 7px;border-radius:8px;white-space:nowrap}
+@keyframes farmVisitorIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+.farm-plot{position:relative}
+.farm-synth-row{display:flex;gap:6px;width:100%;margin-top:6px}
+.farm-synth{flex:1;padding:7px;border-radius:10px;border:1px dashed rgba(93,202,165,.5);background:rgba(93,202,165,.1);color:#5DCAA5;font-size:11px;font-weight:700;cursor:pointer}

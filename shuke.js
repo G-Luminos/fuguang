@@ -549,7 +549,7 @@
     var n = Math.random();
     if (n < 0.30) return { type: 'coins', qty: 30 + Math.floor(Math.random() * 31), emoji: '🧶', name: '猫毛球', rarity: 'normal' };
     if (n < 0.50) return { type: 'food', qty: 1, emoji: '🍖', name: '猫粮 x1', rarity: 'normal' };
-    if (n < 0.75) return rollSeedDrop(1, 2);
+    if (n < 0.62) return rollSeedDrop(1, 1);
     var e = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
     return { type: 'shard', id: e.id, emoji: e.emoji, name: e.name + '碎片', qty: 2, rarity: 'normal' };
   }
@@ -618,7 +618,7 @@
     }
     // 十连保底：至少一份种子（没抽到的补 🥕×3）
     if (n === 10 && !drops.some(function (d) { return d.type === 'seeds'; })) {
-      var seedBonus = rollSeedDrop(3, 3);
+      var seedBonus = rollSeedDrop(1, 1);
       applyDrop(seedBonus); drops.push(seedBonus);
     }
     SAVE.gacha.opened += n;
@@ -833,10 +833,16 @@
   }
 
   /* ================= 管理台（兑换 / 充值核销） ================= */
+  var ADMIN_PASS_KEY = 'shuke_admin_pass_v1';
+  var adminTab = 'pay';
+
   function openAdmin() {
     var m = $('skAdminModal');
     if (!m) return;
     m.classList.add('show');
+    if (!adminPassInput) {
+      try { adminPassInput = localStorage.getItem(ADMIN_PASS_KEY) || ''; } catch (e) {}
+    }
     if (adminPassInput) loadAdminLists();
     else $('skAdminBody').innerHTML =
       '<input id="skAdminPass" type="password" placeholder="管理口令" class="sk-pay-input">' +
@@ -851,62 +857,158 @@
     window.adminLogin(p).then(function (r) {
       if (!r || !r.ok) { toast('口令不对'); return; }
       adminPassInput = p;
+      try { localStorage.setItem(ADMIN_PASS_KEY, p); } catch (e) {}
       loadAdminLists();
     });
   }
+  function adminLogout() {
+    adminPassInput = '';
+    try { localStorage.removeItem(ADMIN_PASS_KEY); } catch (e) {}
+    $('skAdminBody').innerHTML =
+      '<input id="skAdminPass" type="password" placeholder="管理口令" class="sk-pay-input">' +
+      '<button class="sk-btn primary" style="width:100%;margin-top:10px" onclick="SK.adminLogin()">进入</button>';
+  }
+
+  function admTabSwitch(t) { adminTab = t; loadAdminLists(); }
 
   function loadAdminLists() {
     var body = $('skAdminBody');
     body.innerHTML = '<div class="sk-loading">加载中…</div>';
-    Promise.all([
-      window.adminRpc('shuke_redeem_list', {}),
-      window.adminRpc('shuke_pay_list', {}),
-      window.adminRpc('cats_rpc', { p_action: 'pending' })
-    ]).then(function (rs) {
-      var redeems = (rs[0] && rs[0].ok && rs[0].rows) || [];
-      var pays = (rs[1] && rs[1].ok && rs[1].rows) || [];
-      var cats = (rs[2] && rs[2].ok && rs[2].rows) || [];
-      var html = '';
-      html += '<div class="sk-adm-sec">📦 兑换核销（' + redeems.filter(function (x) { return x.status === 'pending'; }).length + ' 待办）</div>';
-      if (!redeems.length) html += '<div class="sk-loading">还没有兑换记录</div>';
-      redeems.slice(0, 30).forEach(function (r) {
-        html += '<div class="sk-adm-row' + (r.status !== 'pending' ? ' done' : '') + '">' +
-          '<div class="sk-adm-info"><b>' + esc(r.nickname) + '</b> · ' + esc(r.item_name) +
-          '<small>' + nfmt(r.cost) + ' 积分 · ' + fmtTime(r.created_at) + '</small>' +
-          (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</div>' +
-          (r.status === 'pending'
-            ? '<div class="sk-adm-act"><button onclick="SK.admMark(\'' + r.id + '\',\'done\')">完成</button><button onclick="SK.admMark(\'' + r.id + '\',\'rejected\')">驳回</button></div>'
-            : '<div class="sk-adm-status">' + (r.status === 'done' ? '已完成' : '已驳回') + '</div>') +
-        '</div>';
+    var tabHtml = '<div class="sk-adm-tabs">' +
+      [['pay', '💎 充值'], ['redeem', '📦 兑换'], ['cats', '🐱 审核'], ['plaza', '🦊 广场'], ['users', '👥 用户']].map(function (t) {
+        return '<button class="sk-adm-tab' + (adminTab === t[0] ? ' on' : '') + '" onclick="SK.admTabSwitch(\'' + t[0] + '\')">' + t[1] + '</button>';
+      }).join('') + '</div>' +
+      '<button class="sk-adm-logout" onclick="SK.adminLogout()">退出管理台</button>';
+
+    if (adminTab === 'pay') {
+      window.adminRpc('shuke_pay_list', {}).then(function (r) {
+        var pays = (r && r.ok && r.rows) || [];
+        var html = tabHtml + '<div class="sk-adm-sec">💎 充值核销（' + pays.filter(function (x) { return x.status === 'pending'; }).length + ' 待办）</div>';
+        if (!pays.length) html += '<div class="sk-loading">还没有充值订单</div>';
+        pays.slice(0, 40).forEach(function (o) {
+          html += '<div class="sk-adm-row' + (o.status !== 'pending' ? ' done' : '') + '">' +
+            '<div class="sk-adm-info"><b>' + esc(o.nickname) + '</b> · ' + esc(o.label) + ' · ¥' + o.amount_cny +
+            '<small>' + fmtTime(o.created_at) + '</small>' +
+            (o.proof ? '<small>凭证：' + esc(o.proof) + '</small>' : '') + '</div>' +
+            (o.status === 'pending'
+              ? '<div class="sk-adm-act"><button onclick="SK.admPay(\'' + o.id + '\',1)">已到账</button><button onclick="SK.admPay(\'' + o.id + '\',0)">驳回</button></div>'
+              : '<div class="sk-adm-status">' + (o.status === 'paid' ? '已到账' : '已驳回') + '</div>') +
+          '</div>';
+        });
+        body.innerHTML = html;
       });
-      html += '<div class="sk-adm-sec">🐱 猫咪审核（' + cats.length + ' 待办）</div>';
-      if (!cats.length) html += '<div class="sk-loading">没有待审核的猫</div>';
-      cats.forEach(function (c) {
-        html += '<div class="sk-adm-row">' +
-          '<img src="' + c.image + '" class="sk-adm-cat">' +
-          '<div class="sk-adm-info"><b>' + esc(c.name) + '</b><small>' + esc(c.owner_nick) + ' · ' + (c.kind === 'ai' ? '会动的' : c.kind === 'custom' ? '自定义' : '照片') + ' · ' + fmtTime(c.created_at) + '</small></div>' +
-          '<div class="sk-adm-act">' +
-            '<button onclick="SK.admCat(\'' + c.id + '\',1)">通过</button>' +
-            '<button onclick="SK.admCat(\'' + c.id + '\',0)">驳回</button>' +
-            (c.kind !== 'photo' ? '<button class="sk-adm-ai" onclick="SK.admCatAi(\'' + c.id + '\')">回填AI图</button>' : '') +
-          '</div>' +
-        '</div>';
+      return;
+    }
+
+    if (adminTab === 'redeem') {
+      window.adminRpc('shuke_redeem_list', {}).then(function (r) {
+        var redeems = (r && r.ok && r.rows) || [];
+        var html = tabHtml + '<div class="sk-adm-sec">📦 兑换核销（' + redeems.filter(function (x) { return x.status === 'pending'; }).length + ' 待办）</div>';
+        if (!redeems.length) html += '<div class="sk-loading">还没有兑换记录</div>';
+        redeems.slice(0, 40).forEach(function (x) {
+          html += '<div class="sk-adm-row' + (x.status !== 'pending' ? ' done' : '') + '">' +
+            '<div class="sk-adm-info"><b>' + esc(x.nickname) + '</b> · ' + esc(x.item_name) +
+            '<small>' + nfmt(x.cost) + ' 积分 · ' + fmtTime(x.created_at) + '</small>' +
+            (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</div>' +
+            (x.status === 'pending'
+              ? '<div class="sk-adm-act"><button onclick="SK.admMark(\'' + x.id + '\',\'done\')">完成</button><button onclick="SK.admMark(\'' + x.id + '\',\'rejected\')">驳回</button></div>'
+              : '<div class="sk-adm-status">' + (x.status === 'done' ? '已完成' : '已驳回') + '</div>') +
+          '</div>';
+        });
+        body.innerHTML = html;
       });
-      html += '<div class="sk-adm-sec">💎 充值核销（' + pays.filter(function (x) { return x.status === 'pending'; }).length + ' 待办）</div>';
-      if (!pays.length) html += '<div class="sk-loading">还没有充值订单</div>';
-      pays.slice(0, 30).forEach(function (o) {
-        html += '<div class="sk-adm-row' + (o.status !== 'pending' ? ' done' : '') + '">' +
-          '<div class="sk-adm-info"><b>' + esc(o.nickname) + '</b> · ' + esc(o.label) + ' · ¥' + o.amount_cny +
-          '<small>' + fmtTime(o.created_at) + '</small>' +
-          (o.proof ? '<small>凭证：' + esc(o.proof) + '</small>' : '') + '</div>' +
-          (o.status === 'pending'
-            ? '<div class="sk-adm-act"><button onclick="SK.admPay(\'' + o.id + '\',1)">已到账</button><button onclick="SK.admPay(\'' + o.id + '\',0)">驳回</button></div>'
-            : '<div class="sk-adm-status">' + (o.status === 'paid' ? '已到账' : '已驳回') + '</div>') +
-        '</div>';
+      return;
+    }
+
+    if (adminTab === 'cats') {
+      window.adminRpc('cats_rpc', { p_action: 'pending' }).then(function (r) {
+        var cats = (r && r.ok && r.rows) || [];
+        var html = tabHtml + '<div class="sk-adm-sec">🐱 猫咪审核（' + cats.length + ' 待办）</div>';
+        if (!cats.length) html += '<div class="sk-loading">没有待审核的猫</div>';
+        cats.forEach(function (c) {
+          html += '<div class="sk-adm-row">' +
+            '<img src="' + c.image + '" class="sk-adm-cat">' +
+            '<div class="sk-adm-info"><b>' + esc(c.name) + '</b><small>' + esc(c.owner_nick) + ' · ' + (c.kind === 'ai' ? '会动的' : c.kind === 'custom' ? '自定义' : c.kind === 'pixel' ? '像素' : '照片') + ' · ' + fmtTime(c.created_at) + '</small></div>' +
+            '<div class="sk-adm-act">' +
+              '<button onclick="SK.admCat(\'' + c.id + '\',1)">通过</button>' +
+              '<button onclick="SK.admCat(\'' + c.id + '\',0)">驳回</button>' +
+              (c.kind !== 'photo' && c.kind !== 'pixel' ? '<button class="sk-adm-ai" onclick="SK.admCatAi(\'' + c.id + '\')">回填AI图</button>' : '') +
+            '</div>' +
+          '</div>';
+        });
+        body.innerHTML = html;
       });
-      body.innerHTML = html;
-    }).catch(function (e) {
-      body.innerHTML = '<div class="sk-loading">加载失败：' + esc(e && e.message || '') + '</div>';
+      return;
+    }
+
+    if (adminTab === 'plaza') {
+      window.adminRpc('cats_rpc', { p_action: 'list_all' }).then(function (r) {
+        var cats = (r && r.ok && r.rows) || [];
+        var html = tabHtml + '<div class="sk-adm-sec">🦊 广场管理（' + cats.length + ' 只）</div>';
+        if (!cats.length) html += '<div class="sk-loading">广场还没有猫</div>';
+        cats.forEach(function (c) {
+          html += '<div class="sk-adm-row">' +
+            '<div class="sk-adm-info"><b>' + esc(c.name) + '</b><small>' + esc(c.owner_nick) + ' · ' + (c.kind === 'pixel' ? '像素' : c.kind === 'ai' ? '会动的' : c.kind === 'custom' ? '自定义' : '照片') + ' · ' + (c.status === 'approved' ? '已通过' : c.status === 'pending' ? '待审' : '已驳回') + '</small></div>' +
+            '<div class="sk-adm-act adm-likes">' +
+              '<input type="number" id="lk_' + c.id + '" value="' + c.likes + '" min="0">' +
+              '<button onclick="SK.admPlazaSet(\'' + c.id + '\')">保存</button>' +
+              '<button class="sk-adm-del" onclick="SK.admPlazaDel(\'' + c.id + '\')">删</button>' +
+            '</div>' +
+          '</div>';
+        });
+        body.innerHTML = html;
+      });
+      return;
+    }
+
+    if (adminTab === 'users') {
+      window.adminRpc('players_admin', { p_action: 'list' }).then(function (r) {
+        var users = (r && r.ok && r.rows) || [];
+        var html = tabHtml + '<div class="sk-adm-sec">👥 用户管理（' + users.length + ' 人）</div>';
+        if (!users.length) html += '<div class="sk-loading">还没有用户</div>';
+        users.forEach(function (u) {
+          html += '<div class="sk-adm-row adm-user-row">' +
+            '<div class="sk-adm-info"><b>' + esc(u.nickname) + '</b><small>累计 ' + nfmt(u.total_points) + ' · 开箱 ' + u.total_opens + ' 次</small></div>' +
+            '<div class="sk-adm-user-fields">' +
+              '<label>积分<input type="number" id="up_' + u.id + '" value="' + u.points + '"></label>' +
+              '<label>星钻<input type="number" id="ug_' + u.id + '" value="' + u.gems + '"></label>' +
+              '<label>等级<input type="number" id="ul_' + u.id + '" value="' + u.level + '" min="1" max="99"></label>' +
+              '<button onclick="SK.admUserSave(\'' + u.id + '\')">保存</button>' +
+            '</div>' +
+          '</div>';
+        });
+        body.innerHTML = html;
+      });
+      return;
+    }
+  }
+
+  function admPlazaSet(id) {
+    var likes = parseInt(($('lk_' + id) || {}).value, 10);
+    if (isNaN(likes) || likes < 0) { toast('点赞数不合法'); return; }
+    window.adminRpc('cats_rpc', { p_action: 'set', p_payload: { id: id, likes: likes } }).then(function (r) {
+      if (r && r.ok) { toast('已保存'); loadAdminLists(); }
+      else toast('失败：' + ((r && r.error) || ''));
+    });
+  }
+  function admPlazaDel(id) {
+    if (!confirm('把这只猫从广场删掉？（不可恢复）')) return;
+    window.adminRpc('cats_rpc', { p_action: 'delete', p_payload: { id: id } }).then(function (r) {
+      if (r && r.ok) { toast('已删除'); loadAdminLists(); }
+      else toast('失败：' + ((r && r.error) || ''));
+    });
+  }
+  function admUserSave(id) {
+    var payload = { id: id };
+    var pv = parseInt(($('up_' + id) || {}).value, 10);
+    var gv = parseInt(($('ug_' + id) || {}).value, 10);
+    var lv = parseInt(($('ul_' + id) || {}).value, 10);
+    if (!isNaN(pv)) payload.points = pv;
+    if (!isNaN(gv)) payload.gems = gv;
+    if (!isNaN(lv)) payload.level = lv;
+    window.adminRpc('players_admin', { p_action: 'update', p_payload: payload }).then(function (r) {
+      if (r && r.ok) { toast('已保存'); loadAdminLists(); }
+      else toast('失败：' + ((r && r.error) || ''));
     });
   }
 
@@ -1620,7 +1722,7 @@
   /** 签到种子规则：基础 🌿×2 🥕×1；连签满 3 天起 +🌿×1；每满 7 天 +🎃×1 */
   function checkinSeeds(streak) {
     var s = streak || 1;
-    var out = { mint: 2, carrot: 1 };
+    var out = { mint: 1, carrot: 1 };
     if (s >= 3) out.mint += 1;
     if (s % 7 === 0) out.pumpkin = 1;
     return out;
@@ -1658,6 +1760,57 @@
     return h > 0 ? h + '小时' + (m ? m + '分' : '') : m + '分钟';
   }
 
+  /* 别家像素猫来访：捣蛋 or 帮忙（每 2 小时最多一次） */
+  function maybeFarmVisitor() {
+    var f = farm();
+    if (f.visitor) return;
+    if (Date.now() - (f.visitorTs || 0) < 2 * 3600000) return;
+    if (Math.random() > 0.5) return;
+    var growing = f.plots.map(function (p, i) { return i; }).filter(function (i) {
+      return f.plots[i] && plotInfo(i).state === 'grow';
+    });
+    if (!growing.length) return;
+    catsRpc('plaza', {}).then(function (r) {
+      var rows = ((r.ok && r.rows) || []).filter(function (c) {
+        return c.kind === 'pixel' && c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name);
+      });
+      if (!rows.length) return;
+      var cat = rows[Math.floor(Math.random() * rows.length)];
+      var type = Math.random() < 0.45 ? 'prank' : 'help';
+      var plotIdx = growing[Math.floor(Math.random() * growing.length)];
+      var p = f.plots[plotIdx];
+      f.visitor = { name: cat.name, image: cat.image, type: type, plotIdx: plotIdx };
+      f.visitorTs = Date.now();
+      if (type === 'prank') {
+        // 捣乱：这块地进度倒退 25%
+        p.plantedAt += Math.round(CROPS[p.crop].hours * 3600000 * 0.25);
+      } else {
+        // 帮忙：直接加 4 小时进度
+        p.wateredCount = (p.wateredCount || 0) + 4;
+      }
+      scheduleSync();
+      renderFarm();
+      toast((type === 'prank' ? '😼 ' : '🐾 ') + cat.name + ' 溜进了你的菜园…');
+    });
+  }
+
+  function catchFarmVisitor() {
+    var f = farm();
+    var v = f.visitor;
+    if (!v) return;
+    f.visitor = null;
+    if (v.type === 'prank') {
+      SAVE.user.coins += 20;
+      toast('抓到 ' + v.name + ' 啦！"哎呀，被抓包了！" 赔你 20 🧶');
+      if (window.ShukePet) window.ShukePet.say('抓到捣蛋鬼了！是 ' + v.name + '！', 4000);
+    } else {
+      SAVE.user.coins += 5;
+      toast(v.name + '："嘿嘿，我帮你浇水啦！"（+5 🧶 谢礼）');
+    }
+    scheduleSync();
+    renderFarm();
+  }
+
   function renderFarm() {
     var f = farm();
     $('farmDew').textContent = f.dew;
@@ -1675,7 +1828,11 @@
       var c = CROPS[id], n = f.seeds[id] || 0;
       return '<span class="farm-seed' + (n ? '' : ' off') + '">' + c.icon + ' ' + c.name + ' ×' + n + '</span>';
     }).join('');
-    $('farmSeeds').innerHTML = seedHtml;
+    // 种子合成：3 低级 → 1 高级
+    var synth = '';
+    if ((f.seeds.mint || 0) >= 3) synth += '<button class="farm-synth" onclick="SK.farmSynth(\'mint\')">🌿×3 → 🥕×1</button>';
+    if ((f.seeds.carrot || 0) >= 3) synth += '<button class="farm-synth" onclick="SK.farmSynth(\'carrot\')">🥕×3 → 🎃×1</button>';
+    $('farmSeeds').innerHTML = seedHtml + (synth ? '<div class="farm-synth-row">' + synth + '</div>' : '');
     var lv = SAVE.user.level;
     var grid = '';
     for (var i = 0; i < 4; i++) {
@@ -1685,11 +1842,19 @@
         continue;
       }
       var pi = plotInfo(i);
+      // 访客覆盖层：捣蛋/帮忙的像素猫趴在这块地上
+      var visitorHtml = '';
+      if (f.visitor && f.visitor.plotIdx === i) {
+        visitorHtml = '<div class="farm-visitor" onclick="event.stopPropagation();SK.catchFarmVisitor()">' +
+          '<img src="' + f.visitor.image + '">' +
+          '<span>' + (f.visitor.type === 'prank' ? '😼 捣乱中！点我抓包' : '💧 帮忙中！点我道谢') + '</span>' +
+        '</div>';
+      }
       if (pi.state === 'empty') {
-        grid += '<div class="farm-plot empty" onclick="SK.farmPlant(' + i + ')">＋<small>播种</small></div>';
+        grid += '<div class="farm-plot empty" onclick="SK.farmPlant(' + i + ')">＋<small>播种</small>' + visitorHtml + '</div>';
       } else if (pi.state === 'ready') {
         grid += '<div class="farm-plot ready" onclick="SK.farmHarvest(' + i + ')">' +
-          '<div class="farm-crop big">' + pi.crop.icon + '</div><b>熟啦！点我收获</b></div>';
+          '<div class="farm-crop big">' + pi.crop.icon + '</div><b>熟啦！点我收获</b>' + visitorHtml + '</div>';
       } else {
         var icon = pi.state === 'wilt' ? '🥀' : (pi.progress < 0.33 ? '🌱' : pi.progress < 0.66 ? '🌿' : pi.crop.icon);
         grid += '<div class="farm-plot ' + pi.state + '">' +
@@ -1698,10 +1863,25 @@
           '<div class="farm-bar"><i style="width:' + Math.round(pi.progress * 100) + '%"></i></div>' +
           '<small>' + (pi.state === 'wilt' ? '救活它吧' : '还差 ' + fmtRemain(pi.remain)) + '</small>' +
           '<button class="farm-water" onclick="event.stopPropagation();SK.farmWater(' + i + ')"' + (pi.canWater || pi.state === 'wilt' ? '' : ' disabled') + '>💧 浇水</button>' +
+          visitorHtml +
         '</div>';
       }
     }
     $('farmGrid').innerHTML = grid;
+    maybeFarmVisitor();
+  }
+
+  /* 种子合成：3 低级 → 1 高级 */
+  var SYNTH_MAP = { mint: 'carrot', carrot: 'pumpkin' };
+  function farmSynth(from) {
+    var f = farm();
+    var to = SYNTH_MAP[from];
+    if (!to || (f.seeds[from] || 0) < 3) return;
+    f.seeds[from] -= 3;
+    f.seeds[to] = (f.seeds[to] || 0) + 1;
+    scheduleSync();
+    renderFarm();
+    toast('合成成功！' + SEED_META[from].icon + '×3 → ' + SEED_META[to].icon + '×1');
   }
 
   function farmPlant(i) {
@@ -2214,10 +2394,13 @@
       openPay: openPay, closePay: closePay, pickPack: pickPack, submitPay: submitPay,
       openAdmin: openAdmin, closeAdmin: closeAdmin, adminLogin: adminLogin,
       admMark: admMark, admPay: admPay, admCat: admCat, admCatAi: admCatAi,
+      admTabSwitch: admTabSwitch, adminLogout: adminLogout,
+      admPlazaSet: admPlazaSet, admPlazaDel: admPlazaDel, admUserSave: admUserSave,
       farmPlant: farmPlant, farmDoPlant: farmDoPlant, farmWater: farmWater, farmHarvest: farmHarvest,
       uploadCat: uploadCat, pickCatFilter: pickCatFilter, requestAiCat: requestAiCat, requestCustomCat: requestCustomCat,
       likeCat: likeCat, farmCatWater: farmCatWater, loadMyCats: loadMyCats,
-      setActiveCat: setActiveCat, toggleCompanion: toggleCompanion, deleteCat: deleteCat
+      setActiveCat: setActiveCat, toggleCompanion: toggleCompanion, deleteCat: deleteCat,
+      farmSynth: farmSynth, catchFarmVisitor: catchFarmVisitor
     };
 
     document.querySelectorAll('.sk-tab').forEach(function (t) {
