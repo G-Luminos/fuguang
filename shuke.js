@@ -1944,6 +1944,28 @@
     });
   }
 
+  /* 本地像素化：中心方裁 → 缩到 40 格 → 关闭平滑放大，马赛克像素风 */
+  function pixelate(dataUrl) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        var s0 = Math.min(img.naturalWidth, img.naturalHeight);
+        var sx = (img.naturalWidth - s0) / 2, sy = (img.naturalHeight - s0) / 2;
+        var tiny = document.createElement('canvas');
+        tiny.width = 40; tiny.height = 40;
+        tiny.getContext('2d').drawImage(img, sx, sy, s0, s0, 0, 0, 40, 40);
+        var out = document.createElement('canvas');
+        out.width = 240; out.height = 240;
+        var octx = out.getContext('2d');
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(tiny, 0, 0, 40, 40, 0, 0, 240, 240);
+        resolve(out.toDataURL('image/png'));
+      };
+      img.onerror = function () { resolve(dataUrl); };
+      img.src = dataUrl;
+    });
+  }
+
   function applyFilter(dataUrl, css) {
     return new Promise(function (resolve) {
       if (!css) return resolve(dataUrl);
@@ -1994,12 +2016,7 @@
   /* 三层闸：AI 成就解锁 / 星钻月限 */
   function renderTiers() {
     var aiBtn = $('tierAiBtn');
-    if (aiBtn) {
-      var hasAiReq = myCats.some(function (c) { return c.kind === 'pixel' && c.status === 'pending'; });
-      if (hasAiReq) { aiBtn.disabled = true; aiBtn.textContent = '排队生成中'; }
-      else if ((SAVE.user.gems || 0) < 10) { aiBtn.disabled = false; aiBtn.textContent = '申请（10💎）'; }
-      else { aiBtn.disabled = false; aiBtn.textContent = '申请（10💎）'; }
-    }
+    if (aiBtn) { aiBtn.disabled = false; aiBtn.textContent = '生成（10💎）'; }
     var cuBtn = $('tierCustomBtn');
     if (cuBtn) {
       var month = new Date().toISOString().slice(0, 7);
