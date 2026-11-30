@@ -1926,7 +1926,7 @@
   /* ================= 猫咪广场 ================= */
   function loadPlaza() {
     // 懒结算：上周点赞前三发奖并重置（幂等，第一个进来的人触发）
-    if (window.sb) window.sb.rpc('cats_weekly_settle').catch(function () {});
+    if (window.sb) window.sb.rpc('cats_weekly_settle', {}).catch(function () {});
     catsRpc('plaza', {}).then(function (r) {
       plazaCats = (r.ok && r.rows) || [];
       renderPlaza();
