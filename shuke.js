@@ -102,6 +102,7 @@
   ];
   /* ================= 小猫形象（云端形象库） ================= */
   var skinImgCache = {};
+  var skinSmallCache = {};
   function skinAssetImg(skin) {
     var a = window.ShukeAssets;
     if (!a) return null;
@@ -113,7 +114,17 @@
       skinImgCache[skin.id] = img;
     }
     var im = skinImgCache[skin.id];
-    return (im.complete && im.naturalWidth) ? im : null;
+    if (!(im.complete && im.naturalWidth)) return null;
+    // 降采样到 128px 缓存，每帧画小图更快
+    if (!skinSmallCache[skin.id]) {
+      var cv = document.createElement('canvas');
+      cv.width = 128; cv.height = 128;
+      var ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(im, 0, 0, 128, 128);
+      skinSmallCache[skin.id] = cv;
+    }
+    return skinSmallCache[skin.id];
   }
   function curSkin() {
     return SKINS.filter(function (x) { return x.id === SAVE.shuke.skin; })[0] || SKINS[0];
@@ -145,6 +156,7 @@
     cv.width = css * dpr; cv.height = css * dpr;
     var ctx = cv.getContext('2d');
     function tick() {
+      if (currentPage !== 'home') return;
       var skin = curSkin();
       ctx.clearRect(0, 0, cv.width, cv.height);
       var bob = Math.sin(Date.now() / 700) * 3;
@@ -1274,11 +1286,14 @@
     var ctx = G.ctx;
     ctx.clearRect(0, 0, W, H);
 
-    var grd = ctx.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, 'rgba(155,107,255,.18)');
-    grd.addColorStop(0.6, 'rgba(20,8,40,0)');
-    grd.addColorStop(1, 'rgba(255,107,157,.16)');
-    ctx.fillStyle = grd;
+    if (!G.grad || G.gradH !== H) {
+      G.grad = ctx.createLinearGradient(0, 0, 0, H);
+      G.grad.addColorStop(0, 'rgba(155,107,255,.18)');
+      G.grad.addColorStop(0.6, 'rgba(20,8,40,0)');
+      G.grad.addColorStop(1, 'rgba(255,107,157,.16)');
+      G.gradH = H;
+    }
+    ctx.fillStyle = G.grad;
     ctx.fillRect(0, 0, W, H);
 
     G.spawnAcc += dt;
