@@ -570,12 +570,19 @@
     return SKINS.concat(ITEMS, EMOJIS).filter(function (x) { return x.id === id; })[0];
   }
 
-  function doGacha(times) {
+  var GEM_10COST = 100;
+  function doGacha(times, useGems) {
     resetDaily();
     var n = times === 10 ? 10 : 1;
-    var cost = n === 10 ? CONFIG.gacha10Cost : CONFIG.gachaCost;
-    if (SAVE.user.coins < cost) { toast('猫毛球不够，去抓毛线赚一点吧'); return; }
-    SAVE.user.coins -= cost;
+    if (useGems) {
+      if (n !== 10) { toast('星钻只能十连哦'); return; }
+      if ((SAVE.user.gems || 0) < GEM_10COST) { toast('星钻不够，去充值区看看'); openPay && openPay(); return; }
+      SAVE.user.gems -= GEM_10COST;
+    } else {
+      var cost = n === 10 ? CONFIG.gacha10Cost : CONFIG.gachaCost;
+      if (SAVE.user.coins < cost) { toast('猫毛球不够，去抓毛线赚一点吧'); return; }
+      SAVE.user.coins -= cost;
+    }
     var drops = [], best = 'normal';
     for (var i = 0; i < n; i++) {
       var rar = rollRarity();
