@@ -1083,25 +1083,22 @@
         return window.MediaUtil.blobToDataUrl(f, { maxDim: 512, maxBytes: 300000 });
       })).then(function (urls) {
         return Promise.all(urls.map(chromaKeyGreen));
-      }).then(function (results) {
-        var hasWatermark = results.some(function (r) { return r.watermark; });
-        var imgs = results.map(function (r) { return r.url; });
-        // 先给管理员看处理效果再确认
+      }).then(function (imgs) {
+        // 先给管理员看处理效果再确认（棋盘格=透明）
         var ov = document.createElement('div');
         ov.className = 'adm-preview';
         ov.innerHTML = '<div class="adm-preview-box">' +
           '<b>抠图预览（棋盘格=透明）</b>' +
           '<div class="adm-preview-imgs">' + imgs.map(function (u) { return '<img src="' + u + '">'; }).join('') + '</div>' +
-          (hasWatermark ? '<div class="adm-preview-warn">⚠️ 检测到角落有内容，可能有「AI生成」水印，请先裁掉水印再上传</div>' : '') +
+          '<div class="adm-preview-warn">上传前请确认：图里没有「AI生成」之类的水印文字</div>' +
           '<div class="adm-preview-btns">' +
           '<button id="admPrevOk">确认上传</button><button id="admPrevNo">取消</button>' +
           '</div></div>';
         document.body.appendChild(ov);
         ov.querySelector('#admPrevNo').onclick = function () { ov.remove(); };
         ov.querySelector('#admPrevOk').onclick = function () {
-          if (hasWatermark) { toast('有水印风险，不能上传'); return; }
           ov.remove();
-          window.adminRpc('cats_rpc', { p_action: 'fulfill', p_payload: { id: id, images: imgs, kind: 'custom' } }).then(function (r) {
+          window.adminRpc('cats_rpc', { p_action: 'fulfill', p_payload: { id: id, images: imgs } }).then(function (r) {
             if (r && r.ok) { toast('已上传，形象就绪 ✅'); loadAdminLists(); }
             else toast('失败：' + ((r && r.error) || ''));
           });
