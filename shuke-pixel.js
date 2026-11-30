@@ -151,6 +151,10 @@
   function togglePanel(open) {
     panel.classList.toggle('show', open);
     if (open) {
+      // 拖到屏幕右侧时面板向左展开，防溢出
+      var r = root.getBoundingClientRect();
+      if (r.left + 290 > window.innerWidth) { panel.style.left = 'auto'; panel.style.right = '0'; }
+      else { panel.style.left = '0'; panel.style.right = 'auto'; }
       renderMsgs();
       if (!history.length) {
         history.push({ role: 'cat', text: title + '！我是你的像素' + (cat ? cat.name : '小猫') + '啦，点我就能聊天～' });
