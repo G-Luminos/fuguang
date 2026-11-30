@@ -932,7 +932,7 @@
             '<div class="sk-adm-act">' +
               '<button onclick="SK.admCat(\'' + c.id + '\',1)">通过</button>' +
               '<button onclick="SK.admCat(\'' + c.id + '\',0)">驳回</button>' +
-              (c.kind !== 'photo' && c.kind !== 'pixel' ? '<button class="sk-adm-ai" onclick="SK.admCatAi(\'' + c.id + '\')">上传AI图</button>' : '') +
+              (c.kind !== 'photo' ? '<button class="sk-adm-ai" onclick="SK.admCatAi(\'' + c.id + '\')">上传AI图</button>' : '') +
             '</div>' +
           '</div>';
         });
@@ -2222,28 +2222,6 @@
     });
   }
 
-  /* 本地像素化：中心方裁 → 缩到 40 格 → 关闭平滑放大，马赛克像素风 */
-  function pixelate(dataUrl) {
-    return new Promise(function (resolve) {
-      var img = new Image();
-      img.onload = function () {
-        var s0 = Math.min(img.naturalWidth, img.naturalHeight);
-        var sx = (img.naturalWidth - s0) / 2, sy = (img.naturalHeight - s0) / 2;
-        var tiny = document.createElement('canvas');
-        tiny.width = 40; tiny.height = 40;
-        tiny.getContext('2d').drawImage(img, sx, sy, s0, s0, 0, 0, 40, 40);
-        var out = document.createElement('canvas');
-        out.width = 240; out.height = 240;
-        var octx = out.getContext('2d');
-        octx.imageSmoothingEnabled = false;
-        octx.drawImage(tiny, 0, 0, 40, 40, 0, 0, 240, 240);
-        resolve(out.toDataURL('image/png'));
-      };
-      img.onerror = function () { resolve(dataUrl); };
-      img.src = dataUrl;
-    });
-  }
-
   function applyFilter(dataUrl, css) {
     return new Promise(function (resolve) {
       if (!css) return resolve(dataUrl);
@@ -2296,7 +2274,11 @@
   /* 三层闸：AI 成就解锁 / 星钻月限 */
   function renderTiers() {
     var aiBtn = $('tierAiBtn');
-    if (aiBtn) { aiBtn.disabled = false; aiBtn.textContent = '生成（10💎）'; }
+    if (aiBtn) {
+      var hasPixelReq = myCats.some(function (c) { return c.kind === 'pixel' && c.status === 'pending'; });
+      aiBtn.disabled = !!hasPixelReq;
+      aiBtn.textContent = hasPixelReq ? '生成等待中' : '生成（10💎）';
+    }
     var cuBtn = $('tierCustomBtn');
     if (cuBtn) {
       var hasCuReq = myCats.some(function (c) { return c.kind === 'custom' && c.status === 'pending'; });
@@ -2314,20 +2296,16 @@
   function requestAiCat() {
     var cat = needPhotoCat();
     if (!cat) return;
-    if (!confirm('用 10 星钻给「' + cat.name + '」生成像素形象？立即可用，可重复生成')) return;
-    showLoading('⏳ 正在像素化…');
-    pixelate(cat.image).then(function (pixelUrl) {
-      hideLoading();
-      spendGems(10, '像素形象', function () {
-        showLoading('⏳ 保存中…');
-        catsRpc('submit_pixel', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（像素）', image: pixelUrl }).then(function (r) {
-          hideLoading();
-          if (r && r.ok) {
-            toast('像素形象生成好了！已加入你的猫咪 🎉');
-            loadMyCats();
-            if (window.ShukePet) window.ShukePet.say('哇，像素版的' + cat.name + '好可爱！', 4000);
-          } else toast('生成失败：' + (r && r.error || ''));
-        });
+    if (!confirm('用 10 星钻给「' + cat.name + '」生成像素形象？小光会用 AI 按你家猫的样子画，画好立即可用')) return;
+    spendGems(10, '像素形象', function () {
+      showLoading('⏳ 提交申请…');
+      catsRpc('submit', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（像素）', image: cat.image, kind: 'pixel' }).then(function (r) {
+        hideLoading();
+        if (r && r.ok) {
+          toast('已进入生成队列，小光画好就会出现在这里');
+          loadMyCats();
+          if (window.ShukePet) window.ShukePet.say('收到！我帮你催爸爸画' + cat.name + '的像素版～', 4500);
+        } else toast('申请失败：' + (r && r.error || ''));
       });
     });
   }
