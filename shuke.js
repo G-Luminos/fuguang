@@ -576,13 +576,33 @@
     var n = times === 10 ? 10 : 1;
     if (useGems) {
       if (n !== 10) { toast('星钻只能十连哦'); return; }
-      if ((SAVE.user.gems || 0) < GEM_10COST) { toast('星钻不够，去充值区看看'); openPay && openPay(); return; }
-      SAVE.user.gems -= GEM_10COST;
-    } else {
-      var cost = n === 10 ? CONFIG.gacha10Cost : CONFIG.gachaCost;
-      if (SAVE.user.coins < cost) { toast('猫毛球不够，去抓毛线赚一点吧'); return; }
-      SAVE.user.coins -= cost;
+      spendGems(GEM_10COST, '星钻十连', function () { runGacha(n); });
+      return;
     }
+    var cost = n === 10 ? CONFIG.gacha10Cost : CONFIG.gachaCost;
+    if (SAVE.user.coins < cost) { toast('猫毛球不够，去抓毛线赚一点吧'); return; }
+    SAVE.user.coins -= cost;
+    runGacha(n);
+  }
+
+  /* 服务端扣钻（防本地扣了被同步顶回来） */
+  function spendGems(amount, label, onOk) {
+    if (!token) { toast('先登录再用星钻'); openAuth(); return; }
+    if ((SAVE.user.gems || 0) < amount) { toast('星钻不够，去充值区看看'); openPay && openPay(); return; }
+    if (!window.sb) { toast('还没连上云端'); return; }
+    showLoading('⏳ 扣星钻…');
+    window.sb.rpc('gems_spend', { p_token: token, p_amount: amount, p_reason: label }).then(function (r) {
+      hideLoading();
+      var d = r && r.data;
+      if (!d || !d.ok) { toast((d && d.error) || '扣钻失败'); return; }
+      SAVE.user.gems = d.gems;
+      scheduleSync();
+      renderHome();
+      if (onOk) onOk();
+    }, function () { hideLoading(); toast('网络不好，稍后再试'); });
+  }
+
+  function runGacha(n) {
     var drops = [], best = 'normal';
     for (var i = 0; i < n; i++) {
       var rar = rollRarity();
