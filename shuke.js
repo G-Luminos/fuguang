@@ -1769,7 +1769,7 @@
 
   function uploadCat() {
     var nick = SAVE.cloud.nick || SAVE.user.name;
-    if (!SAVE.cloud.userId) { toast('先登录账号再上传猫咪哦'); openAuth(); return; }
+    if (!token || !SAVE.cloud.nick) { toast('先登录账号再上传猫咪哦'); openAuth(); return; }
     var input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
