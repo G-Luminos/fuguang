@@ -968,9 +968,10 @@
         if (!users.length) html += '<div class="sk-loading">还没有用户</div>';
         users.forEach(function (u) {
           html += '<div class="sk-adm-row adm-user-row">' +
-            '<div class="sk-adm-info"><b>' + esc(u.nickname) + '</b><small>累计 ' + nfmt(u.total_points) + ' · 开箱 ' + u.total_opens + ' 次</small></div>' +
+            '<div class="sk-adm-info"><b>' + esc(u.nickname) + '</b><small>排行按累计积分 · 开箱 ' + u.total_opens + ' 次</small></div>' +
             '<div class="sk-adm-user-fields">' +
-              '<label>积分<input type="number" id="up_' + u.id + '" value="' + u.points + '"></label>' +
+              '<label>当前积分<input type="number" id="up_' + u.id + '" value="' + u.points + '"></label>' +
+              '<label>累计积分<input type="number" id="ut_' + u.id + '" value="' + u.total_points + '"></label>' +
               '<label>星钻<input type="number" id="ug_' + u.id + '" value="' + u.gems + '"></label>' +
               '<label>等级<input type="number" id="ul_' + u.id + '" value="' + u.level + '" min="1" max="99"></label>' +
               '<button onclick="SK.admUserSave(\'' + u.id + '\')">保存</button>' +
@@ -1001,9 +1002,11 @@
   function admUserSave(id) {
     var payload = { id: id };
     var pv = parseInt(($('up_' + id) || {}).value, 10);
+    var tv = parseInt(($('ut_' + id) || {}).value, 10);
     var gv = parseInt(($('ug_' + id) || {}).value, 10);
     var lv = parseInt(($('ul_' + id) || {}).value, 10);
     if (!isNaN(pv)) payload.points = pv;
+    if (!isNaN(tv)) payload.total_points = tv;
     if (!isNaN(gv)) payload.gems = gv;
     if (!isNaN(lv)) payload.level = lv;
     window.adminRpc('players_admin', { p_action: 'update', p_payload: payload }).then(function (r) {
