@@ -1777,6 +1777,7 @@
       var f = input.files && input.files[0];
       if (!f) return;
       showLoading && showLoading('⏳ 处理图片中…');
+      if (!window.MediaUtil) { toast('图片组件没加载好，刷新再试'); return; }
       window.MediaUtil.blobToDataUrl(f, { maxDim: 640, maxBytes: 400000 }).then(function (dataUrl) {
         pendingCatImage = dataUrl;
         hideLoading && hideLoading();

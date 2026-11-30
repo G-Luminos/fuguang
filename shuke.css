@@ -595,3 +595,10 @@ body::before{
 
 .sk-pay-qr{display:flex;justify-content:center;margin:10px 0}
 .sk-pay-qr img{max-width:200px;max-height:280px;object-fit:contain;border-radius:12px;border:1px solid rgba(255,255,255,.12)}
+
+/* ===== 全屏进度遮罩 ===== */
+.sk-loading-mask{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:.2s}
+.sk-loading-mask.show{opacity:1;pointer-events:auto}
+.sk-loading-box{display:flex;align-items:center;gap:10px;padding:16px 22px;border-radius:14px;background:rgba(22,14,40,.95);border:1px solid rgba(255,255,255,.12);color:#F2ECFF;font-size:13px}
+.sk-loading-spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.2);border-top-color:#9B6BFF;border-radius:50%;animation:skSpin .8s linear infinite}
+@keyframes skSpin{to{transform:rotate(360deg)}}
