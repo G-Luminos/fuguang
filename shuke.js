@@ -35,11 +35,11 @@
     expBase: 80,
     expGrowth: 40,
     rates: { normal: 0.62, rare: 0.28, epic: 0.08, ssr: 0.02 },
-    // 付费预留：通道已写好，默认关闭。开启时填上小光的支付宝账号/收款码说明即可
+    // 微信收款码通道（图在 pay-qr.jpg）
     pay: {
-      enabled: false,
-      alipayAccount: '',
-      tip: '转账备注：你的游戏昵称'
+      enabled: true,
+      qrImage: 'pay-qr.jpg',
+      tip: '微信扫码转账，备注你的游戏昵称'
     },
     gemPacks: [
       { sku: 'p6',  gems: 60,  price: 6,  label: '60 星钻' },
@@ -744,10 +744,9 @@
         '</button>';
       }).join('') + '</div>' +
       '<div class="sk-pay-note">' +
-        (disabled
-          ? '充值通道正在装修，先攒着积分玩吧～ 星钻上线后会在这里买礼包'
-          : '转账到小光的支付宝账号（' + (CONFIG.pay.alipayAccount || '见公告') + '），备注你的游戏昵称。已转账请把备注/订单号填在下面，小光核对后星钻到账') +
+        '微信扫下面二维码转账，<b>备注你的游戏昵称</b>，小光核对后星钻到账' +
       '</div>' +
+      '<div class="sk-pay-qr"><img src="' + CONFIG.pay.qrImage + '" alt="微信收款码"></div>' +
       (disabled ? '' : '<input id="skPayProof" class="sk-pay-input" maxlength="60" placeholder="转账备注 / 订单号（可选）">') +
       '<button class="sk-btn primary" style="width:100%" id="skPayGo" ' + (disabled ? 'disabled' : '') + ' onclick="SK.submitPay()">' +
         (disabled ? '敬请期待' : '选择充值包后点我') +
@@ -903,6 +902,35 @@
   }
 
   /* ================= 渲染 ================= */
+  /* 串门：别家猫偶尔来做客（每天最多一次） */
+  function maybeVisit() {
+    var t = todayStr();
+    if (SAVE.visitDate === t) return;
+    SAVE.visitDate = t;
+    if (Math.random() > 0.35) return;
+    catsRpc('plaza', {}).then(function (r) {
+      var rows = ((r.ok && r.rows) || []).filter(function (c) { return c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name); });
+      if (!rows.length) return;
+      var cat = rows[Math.floor(Math.random() * rows.length)];
+      var roll = Math.random();
+      if (roll < 0.4) {
+        // 做好事
+        SAVE.user.coins += 5;
+        addPoints(2);
+        scheduleSync(); renderHome();
+        if (window.ShukePet) window.ShukePet.say(cat.name + ' 来串门啦！帮你捡了 5 个毛球 🧶', 5000);
+      } else if (roll < 0.7) {
+        // 捣蛋
+        if (window.ShukePet) window.ShukePet.say(cat.name + ' 来捣蛋，把我的毛线球藏起来了！真是的…', 5000);
+      } else {
+        // 做朋友
+        addPoints(3);
+        scheduleSync(); renderHome();
+        if (window.ShukePet) window.ShukePet.say(cat.name + ' 和我成了好朋友，我们都好开心喵～（+3 积分）', 5000);
+      }
+    });
+  }
+
   function renderHome() {
     tickIdle(); resetDaily();
     $('skName').textContent = SAVE.user.name;
@@ -1348,7 +1376,7 @@
     document.querySelectorAll('.sk-tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.page === page);
     });
-    if (page === 'home') renderHome();
+    if (page === 'home') { renderHome(); maybeVisit(); }
     if (page === 'gacha') renderGacha();
     if (page === 'collection') renderCollection();
     if (page === 'rank') { renderRank(); loadLeaderboard(); }
@@ -1817,7 +1845,7 @@
         var cls = c.status === 'approved' ? 'ok' : c.status === 'pending' ? 'wait' : 'no';
         return '<div class="mycat-row">' +
           '<img src="' + c.image + '" class="mycat-ava">' +
-          '<div class="mycat-info"><b>' + esc(c.name) + '</b><small>' + (c.kind === 'ai' ? '会动的形象' : c.kind === 'custom' ? '自定义形象' : '照片') + ' · ' + c.likes + ' ❤️</small></div>' +
+          '<div class="mycat-info"><b>' + esc(c.name) + '</b><small>' + (c.kind === 'pixel' ? '像素形象' : c.kind === 'ai' ? '会动的形象' : c.kind === 'custom' ? '自定义形象' : '照片') + ' · ' + c.likes + ' ❤️</small></div>' +
           '<span class="mycat-st ' + cls + '">' + st + '</span>' +
         '</div>';
       }).join('');
@@ -1827,17 +1855,12 @@
 
   /* 三层闸：AI 成就解锁 / 星钻月限 */
   function renderTiers() {
-    var aiOk = SAVE.checkin.streak >= 14 || SAVE.user.level >= 10;
-    var aiBtn = $('tierAiBtn'), aiHint = $('tierAiHint');
+    var aiBtn = $('tierAiBtn');
     if (aiBtn) {
-      var hasAiReq = myCats.some(function (c) { return c.kind === 'ai' && c.status === 'pending'; });
+      var hasAiReq = myCats.some(function (c) { return c.kind === 'pixel' && c.status === 'pending'; });
       if (hasAiReq) { aiBtn.disabled = true; aiBtn.textContent = '排队生成中'; }
-      else if (aiOk) { aiBtn.disabled = false; aiBtn.textContent = '申请生成'; }
-      else {
-        aiBtn.disabled = true;
-        aiBtn.textContent = '未解锁';
-        aiHint.textContent = '连签 14 天或 Lv.10 解锁（现在 ' + Math.max(SAVE.checkin.streak, 0) + ' 天 / Lv.' + SAVE.user.level + '）';
-      }
+      else if ((SAVE.user.gems || 0) < 10) { aiBtn.disabled = false; aiBtn.textContent = '申请（10💎）'; }
+      else { aiBtn.disabled = false; aiBtn.textContent = '申请（10💎）'; }
     }
     var cuBtn = $('tierCustomBtn');
     if (cuBtn) {
@@ -1860,8 +1883,12 @@
   function requestAiCat() {
     var cat = needPhotoCat();
     if (!cat) return;
+    if ((SAVE.user.gems || 0) < 10) { toast('星钻不够，去充值区看看'); openPay && openPay(); return; }
+    if (!confirm('用 10 星钻给「' + cat.name + '」生成像素形象？可重复申请')) return;
+    SAVE.user.gems -= 10;
+    scheduleSync();
     showLoading && showLoading('⏳ 提交申请…');
-    catsRpc('submit', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（会动的）', image: cat.image, kind: 'ai' }).then(function (r) {
+    catsRpc('submit', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（像素）', image: cat.image, kind: 'pixel' }).then(function (r) {
       hideLoading && hideLoading();
       if (r && r.ok) {
         toast('申请成功！生成好后会出现在这里');
@@ -1898,6 +1925,8 @@
 
   /* ================= 猫咪广场 ================= */
   function loadPlaza() {
+    // 懒结算：上周点赞前三发奖并重置（幂等，第一个进来的人触发）
+    if (window.sb) window.sb.rpc('cats_weekly_settle').catch(function () {});
     catsRpc('plaza', {}).then(function (r) {
       plazaCats = (r.ok && r.rows) || [];
       renderPlaza();
@@ -1913,7 +1942,7 @@
     }
     el.innerHTML = plazaCats.map(function (c, i) {
       var liked = likedCats[c.id];
-      var crown = i === 0 ? '<span class="plaza-crown">👑</span>' : '';
+      var crown = i === 0 ? '<span class="plaza-crown">🥇</span>' : i === 1 ? '<span class="plaza-crown">🥈</span>' : i === 2 ? '<span class="plaza-crown">🥉</span>' : '';
       var animated = (c.extra_images && c.extra_images.length > 1) ? ' animated' : '';
       return '<div class="plaza-card' + animated + '">' + crown +
         '<div class="plaza-img">' +

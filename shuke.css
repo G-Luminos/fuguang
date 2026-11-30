@@ -590,3 +590,5 @@ body::before{
 .sk-plaza-entry{position:absolute;right:12px;top:12px;z-index:4;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#F2ECFF;font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
 
 .sk-rank-note{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(255,194,75,.1);border:1px solid rgba(255,194,75,.25);font-size:11px;color:#FFC24B;text-align:center}
+
+.sk-rank-tip{font-size:10px;color:rgba(255,255,255,.45);margin-top:6px;text-align:center}

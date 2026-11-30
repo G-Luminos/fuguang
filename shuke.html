@@ -57,7 +57,7 @@
       <canvas class="sk-cat sk-cat-canvas" id="skCat" width="150" height="150"></canvas>
       <div class="sk-hero-glow" id="skHeroGlow"></div>
       <div class="sk-companion" id="skCompanion" style="display:none" title="我的猫咪伙伴"></div>
-      <button class="sk-plaza-entry" onclick="SK.switchPage('plaza')">🐱 猫咪广场</button>
+      <button class="sk-plaza-entry" onclick="SK.switchPage('plaza')">🦊 动物广场</button>
     </div>
 
     <div class="sk-name-row">
@@ -168,12 +168,12 @@
 
   <!-- 排行 -->
   <section class="sk-page" id="sk-page-rank">
-    <div class="sk-rank-note">🏆 按「累计积分」排名，兑换应援物不会掉名次</div>
     <div class="sk-rank-hero">
       <div class="sk-rank-my">
         <div class="sk-rank-my-label">我的名次</div>
         <div class="sk-rank-my-no" id="skMyRank">—</div>
         <div class="sk-rank-my-pts"><b id="skMyPts">0</b> 累计积分</div>
+        <div class="sk-rank-tip">按累计积分排名 · 兑换不掉名次</div>
       </div>
       <div class="sk-rank-total">全服 <b id="skTotalPlayers">0</b> 位铲屎官</div>
     </div>
@@ -185,12 +185,12 @@
   <section class="sk-page" id="sk-page-plaza">
     <div class="sk-card farm-hd">
       <button class="sk-back" onclick="SK.switchPage('home')">←</button>
-      <b>🐱 猫咪广场</b>
+      <b>🦊 动物广场</b>
       <span class="farm-dew" id="plazaCount">0 只</span>
     </div>
     <div class="sk-card tip" style="margin-bottom:10px">
       <b>规则</b>
-      <p>这里展示的是大家上传并审核通过的猫。给喜欢的猫点爱心，每周获赞最多的猫主人能得积分奖励，还会上「今日猫咪之星」。</p>
+      <p>这里展示的是大家上传并审核通过的毛孩子。给喜欢的点爱心，每周点赞前三的主人能拿积分奖励，还会上本周之星。</p>
     </div>
     <div class="plaza-grid" id="plazaGrid"><div class="sk-loading">加载中…</div></div>
   </section>
@@ -228,9 +228,9 @@
       <button class="sk-btn ghost" style="width:100%" onclick="SK.uploadCat()">📷 上传自家猫（免费）</button>
       <div class="mycats-tiers">
         <div class="mycats-tier" id="tierAi">
-          <b>✨ 会动的形象</b>
-          <small id="tierAiHint">连签 14 天或 Lv.10 解锁</small>
-          <button class="sk-btn ghost" id="tierAiBtn" onclick="SK.requestAiCat()" disabled>未解锁</button>
+          <b>✨ 像素形象</b>
+          <small id="tierAiHint">舒克同款马赛克小猫，保留你家毛孩子的特征</small>
+          <button class="sk-btn ghost" id="tierAiBtn" onclick="SK.requestAiCat()">申请（10💎）</button>
         </div>
         <div class="mycats-tier" id="tierCustom">
           <b>💎 自定义生成</b>
@@ -254,7 +254,7 @@
     </div>
     <div class="sk-card tip">
       <b>怎么玩最赚</b>
-      <p>① 每天签到 + 3 个任务 → 稳定收入<br>② 抓毛线前 3 局双倍，先打完<br>③ 攒够 540 抽十连，保底更划算</p>
+      <p>① 每天签到 + 3 个任务 → 稳定收入<br>② 抓毛线每天 3 局，别浪费<br>③ 攒够 540 抽十连，保底更划算</p>
     </div>
   </section>
 </main>
