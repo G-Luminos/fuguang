@@ -20,11 +20,7 @@
   function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 
   function ownerTitle() {
-    var t = '';
-    try { t = localStorage.getItem('shuke_pet_title_v1') || ''; } catch (e) {}
-    if (t === '姐姐') return '妈妈';
-    if (t === '哥哥') return '爸爸';
-    return '爸爸';
+    return '主人';
   }
 
   function systemPrompt() {

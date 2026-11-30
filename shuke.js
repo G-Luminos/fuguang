@@ -1032,7 +1032,7 @@
       else toast('失败：' + ((r && r.error) || ''));
     });
   }
-  /* 绿幕抠图 + 统一 256px + 角落水印检测 */
+  /* 自动抠背景：采样四角+四边中点得到背景色，距离近的变透明（绿幕/白底/任意纯色底都行），统一 256px */
   function chromaKeyGreen(dataUrl) {
     return new Promise(function (resolve) {
       var img = new Image();
@@ -1044,24 +1044,24 @@
         ctx.drawImage(img, (img.naturalWidth - s0) / 2, (img.naturalHeight - s0) / 2, s0, s0, 0, 0, 256, 256);
         var d = ctx.getImageData(0, 0, 256, 256);
         var px = d.data;
+        var br = 0, bg = 0, bb = 0, cnt = 0;
+        var samples = [[4, 4], [251, 4], [4, 251], [251, 251], [128, 4], [128, 251], [4, 128], [251, 128]];
+        for (var k = 0; k < samples.length; k++) {
+          var i0 = (samples[k][1] * 256 + samples[k][0]) * 4;
+          br += px[i0]; bg += px[i0 + 1]; bb += px[i0 + 2]; cnt++;
+        }
+        br /= cnt; bg /= cnt; bb /= cnt;
+        var TH = 52, FEATHER = 30;
         for (var i = 0; i < px.length; i += 4) {
-          var r = px[i], g = px[i + 1], b = px[i + 2];
-          // 绿幕判定：绿色明显占优 → 透明
-          if (g > 100 && g > r + 35 && g > b + 35) px[i + 3] = 0;
+          var dr = px[i] - br, dg = px[i + 1] - bg, db = px[i + 2] - bb;
+          var dist = Math.sqrt(dr * dr + dg * dg + db * db);
+          if (dist < TH) px[i + 3] = 0;
+          else if (dist < TH + FEATHER) px[i + 3] = Math.round(255 * (dist - TH) / FEATHER);
         }
         ctx.putImageData(d, 0, 0);
-        // 水印检测：只看最角落 32px（猫本体在中间，角落应透明），有孤立内容就疑似「AI生成」字样
-        var cornerWarn = false;
-        var corners = [[0, 0], [224, 0], [0, 224], [224, 224]];
-        for (var c = 0; c < 4; c++) {
-          var dd = ctx.getImageData(corners[c][0], corners[c][1], 32, 32).data;
-          var opaque = 0;
-          for (var j = 3; j < dd.length; j += 4) if (dd[j] > 40) opaque++;
-          if (opaque > 8) { cornerWarn = true; break; }
-        }
-        resolve({ url: cv.toDataURL('image/png'), watermark: cornerWarn });
+        resolve(cv.toDataURL('image/png'));
       };
-      img.onerror = function () { resolve({ url: dataUrl, watermark: false }); };
+      img.onerror = function () { resolve(dataUrl); };
       img.src = dataUrl;
     });
   }
