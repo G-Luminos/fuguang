@@ -1086,7 +1086,6 @@
 
   function renderMe() {
     loadMyCats();
-    startCompanionIdle();
     $('skMeName').textContent = SAVE.cloud.nick || (SAVE.user.name + '（本地）');
     $('skMeLevel').textContent = 'Lv.' + SAVE.user.level;
     $('skMePoints').textContent = nfmt(SAVE.user.points);
@@ -1571,7 +1570,6 @@
       closeRename();
       renderAll();
       loadMyCats();
-    startCompanionIdle();
       loadLeaderboard();
       toast('名字改好啦：' + d.nickname);
     }).catch(function (e) {
@@ -1937,7 +1935,6 @@
           closeSheet();
           toast('已提交审核，通过后就会出现在广场和主页 🐱');
           loadMyCats();
-    startCompanionIdle();
           if (window.ShukePet) window.ShukePet.say('你家猫咪好可爱！审核通过就能跟我一起玩啦', 4500);
         } else toast('提交失败：' + (r && r.error || ''));
       });
@@ -2038,19 +2035,21 @@
   function requestAiCat() {
     var cat = needPhotoCat();
     if (!cat) return;
-    if ((SAVE.user.gems || 0) < 10) { toast('星钻不够，去充值区看看'); openPay && openPay(); return; }
-    if (!confirm('用 10 星钻给「' + cat.name + '」生成像素形象？可重复申请')) return;
-    SAVE.user.gems -= 10;
-    scheduleSync();
-    showLoading && showLoading('⏳ 提交申请…');
-    catsRpc('submit', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（像素）', image: cat.image, kind: 'pixel' }).then(function (r) {
-      hideLoading && hideLoading();
-      if (r && r.ok) {
-        toast('申请成功！生成好后会出现在这里');
-        loadMyCats();
-    startCompanionIdle();
-        if (window.ShukePet) window.ShukePet.say('好耶！你解锁了会动的形象，我帮你催爸爸画～', 4500);
-      } else toast('申请失败：' + (r && r.error || ''));
+    if (!confirm('用 10 星钻给「' + cat.name + '」生成像素形象？立即可用，可重复生成')) return;
+    showLoading('⏳ 正在像素化…');
+    pixelate(cat.image).then(function (pixelUrl) {
+      hideLoading();
+      spendGems(10, '像素形象', function () {
+        showLoading('⏳ 保存中…');
+        catsRpc('submit_pixel', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（像素）', image: pixelUrl }).then(function (r) {
+          hideLoading();
+          if (r && r.ok) {
+            toast('像素形象生成好了！已加入你的猫咪 🎉');
+            loadMyCats();
+            if (window.ShukePet) window.ShukePet.say('哇，像素版的' + cat.name + '好可爱！', 4000);
+          } else toast('生成失败：' + (r && r.error || ''));
+        });
+      });
     });
   }
 
@@ -2070,7 +2069,6 @@
       if (r && r.ok) {
         toast('申请成功！小光会尽快安排');
         loadMyCats();
-    startCompanionIdle();
       } else {
         SAVE.user.gems += 30;
         SAVE.customGenMonth = '';
