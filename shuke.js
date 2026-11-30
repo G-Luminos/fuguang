@@ -257,6 +257,21 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   var toastTimer = null;
+  /* 全屏进度遮罩 */
+  function showLoading(text) {
+    var el = $('skLoading');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'skLoading';
+      el.className = 'sk-loading-mask';
+      el.innerHTML = '<div class="sk-loading-box"><span class="sk-loading-spin"></span><span id="skLoadingText"></span></div>';
+      document.body.appendChild(el);
+    }
+    $('skLoadingText').textContent = text || '加载中…';
+    el.classList.add('show');
+  }
+  function hideLoading() { var el = $('skLoading'); if (el) el.classList.remove('show'); }
+
   function toast(msg) {
     var el = $('skToast');
     if (!el) return;
