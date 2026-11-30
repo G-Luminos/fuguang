@@ -1,21 +1,21 @@
 /* ================================================================
    像素桌宠 —— 被主人「数据化」的小猫
    ---------------------------------------------------------------
-   只在舒克宇宙页显示。可拖拽、能对话、管主人叫爸爸/妈妈。
+   只在舒克宇宙页显示。可拖拽、能对话、管主人叫主人。
    人设：主人把我上传成了虚拟角色，我是住在手机里的数码小猫。
    ================================================================ */
 (function () {
   'use strict';
 
   var POS_KEY = 'sk_pixel_pos_v1';
-  var HIST_KEY = 'sk_pixel_hist_v1';
-  var STORY_KEY = 'sk_pixel_story_v1';
+  var HIST_KEY = 'sk_pixel_hist_v2';
+  var STORY_KEY = 'sk_pixel_story_v2';
 
   var root, bubble, panel, listEl, inputEl, imgEl;
   var cat = null;         // 当前像素猫
   var sending = false;
   var history = [];
-  var title = '';         // 爸爸/妈妈
+  var title = '';         // 主人
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 
