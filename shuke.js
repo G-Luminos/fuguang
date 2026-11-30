@@ -927,12 +927,12 @@
         if (!cats.length) html += '<div class="sk-loading">没有待审核的猫</div>';
         cats.forEach(function (c) {
           html += '<div class="sk-adm-row">' +
-            '<img src="' + c.image + '" class="sk-adm-cat">' +
+            '<img src="' + c.image + '" class="sk-adm-cat adm-zoom" onclick="SK.admZoom(this.src)" title="点我放大">' +
             '<div class="sk-adm-info"><b>' + esc(c.name) + '</b><small>' + esc(c.owner_nick) + ' · ' + (c.kind === 'ai' ? '会动的' : c.kind === 'custom' ? '自定义' : c.kind === 'pixel' ? '像素' : '照片') + ' · ' + fmtTime(c.created_at) + '</small></div>' +
             '<div class="sk-adm-act">' +
               '<button onclick="SK.admCat(\'' + c.id + '\',1)">通过</button>' +
               '<button onclick="SK.admCat(\'' + c.id + '\',0)">驳回</button>' +
-              (c.kind !== 'photo' && c.kind !== 'pixel' ? '<button class="sk-adm-ai" onclick="SK.admCatAi(\'' + c.id + '\')">回填AI图</button>' : '') +
+              (c.kind !== 'photo' && c.kind !== 'pixel' ? '<button class="sk-adm-ai" onclick="SK.admCatAi(\'' + c.id + '\')">上传AI图</button>' : '') +
             '</div>' +
           '</div>';
         });
@@ -1017,12 +1017,55 @@
     catch (e) { return ''; }
   }
 
+  /* 审核图放大查看（方便截图去 AI 生成） */
+  function admZoom(src) {
+    var ov = document.createElement('div');
+    ov.className = 'adm-zoom-mask';
+    ov.innerHTML = '<img src="' + src + '"><span>点任意处关闭</span>';
+    ov.onclick = function () { ov.remove(); };
+    document.body.appendChild(ov);
+  }
+
   function admCat(id, ok) {
     window.adminRpc('cats_rpc', { p_action: 'review', p_payload: { id: id, ok: ok ? '1' : '0' } }).then(function (r) {
       if (r && r.ok) { toast(ok ? '已通过' : '已驳回'); loadAdminLists(); }
       else toast('失败：' + ((r && r.error) || ''));
     });
   }
+  /* 绿幕抠图 + 统一 256px + 角落水印检测 */
+  function chromaKeyGreen(dataUrl) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        var s0 = Math.min(img.naturalWidth, img.naturalHeight);
+        var cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        var ctx = cv.getContext('2d');
+        ctx.drawImage(img, (img.naturalWidth - s0) / 2, (img.naturalHeight - s0) / 2, s0, s0, 0, 0, 256, 256);
+        var d = ctx.getImageData(0, 0, 256, 256);
+        var px = d.data;
+        for (var i = 0; i < px.length; i += 4) {
+          var r = px[i], g = px[i + 1], b = px[i + 2];
+          // 绿幕判定：绿色明显占优 → 透明
+          if (g > 100 && g > r + 35 && g > b + 35) px[i + 3] = 0;
+        }
+        ctx.putImageData(d, 0, 0);
+        // 水印检测：只看最角落 32px（猫本体在中间，角落应透明），有孤立内容就疑似「AI生成」字样
+        var cornerWarn = false;
+        var corners = [[0, 0], [224, 0], [0, 224], [224, 224]];
+        for (var c = 0; c < 4; c++) {
+          var dd = ctx.getImageData(corners[c][0], corners[c][1], 32, 32).data;
+          var opaque = 0;
+          for (var j = 3; j < dd.length; j += 4) if (dd[j] > 40) opaque++;
+          if (opaque > 8) { cornerWarn = true; break; }
+        }
+        resolve({ url: cv.toDataURL('image/png'), watermark: cornerWarn });
+      };
+      img.onerror = function () { resolve({ url: dataUrl, watermark: false }); };
+      img.src = dataUrl;
+    });
+  }
+
   function admCatAi(id) {
     var input = document.createElement('input');
     input.type = 'file';
@@ -1035,14 +1078,34 @@
       setTimeout(function () { input.remove(); }, 30000);
       var files = Array.from(input.files || []).slice(0, 4);
       if (!files.length) return;
-      toast('处理图片中…');
+      toast('抠绿幕处理中…');
       Promise.all(files.map(function (f) {
         return window.MediaUtil.blobToDataUrl(f, { maxDim: 512, maxBytes: 300000 });
       })).then(function (urls) {
-        window.adminRpc('cats_rpc', { p_action: 'fulfill', p_payload: { id: id, images: urls } }).then(function (r) {
-          if (r && r.ok) { toast('已回填，变成会动的形象 ✅'); loadAdminLists(); }
-          else toast('失败：' + ((r && r.error) || ''));
-        });
+        return Promise.all(urls.map(chromaKeyGreen));
+      }).then(function (results) {
+        var hasWatermark = results.some(function (r) { return r.watermark; });
+        var imgs = results.map(function (r) { return r.url; });
+        // 先给管理员看处理效果再确认
+        var ov = document.createElement('div');
+        ov.className = 'adm-preview';
+        ov.innerHTML = '<div class="adm-preview-box">' +
+          '<b>抠图预览（棋盘格=透明）</b>' +
+          '<div class="adm-preview-imgs">' + imgs.map(function (u) { return '<img src="' + u + '">'; }).join('') + '</div>' +
+          (hasWatermark ? '<div class="adm-preview-warn">⚠️ 检测到角落有内容，可能有「AI生成」水印，请先裁掉水印再上传</div>' : '') +
+          '<div class="adm-preview-btns">' +
+          '<button id="admPrevOk">确认上传</button><button id="admPrevNo">取消</button>' +
+          '</div></div>';
+        document.body.appendChild(ov);
+        ov.querySelector('#admPrevNo').onclick = function () { ov.remove(); };
+        ov.querySelector('#admPrevOk').onclick = function () {
+          if (hasWatermark) { toast('有水印风险，不能上传'); return; }
+          ov.remove();
+          window.adminRpc('cats_rpc', { p_action: 'fulfill', p_payload: { id: id, images: imgs, kind: 'custom' } }).then(function (r) {
+            if (r && r.ok) { toast('已上传，形象就绪 ✅'); loadAdminLists(); }
+            else toast('失败：' + ((r && r.error) || ''));
+          });
+        };
       });
     };
     input.click();
@@ -1068,8 +1131,8 @@
     if (SAVE.visitDate === t) return;
     SAVE.visitDate = t;
     if (Math.random() > 0.35) return;
-    catsRpc('plaza', {}).then(function (r) {
-      var rows = ((r.ok && r.rows) || []).filter(function (c) { return c.kind === 'pixel' && c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name); });
+    catsRpc('visitors', {}).then(function (r) {
+      var rows = ((r.ok && r.rows) || []).filter(function (c) { return (c.kind === 'pixel' || c.kind === 'custom') && c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name); });
       if (!rows.length) return;
       var cat = rows[Math.floor(Math.random() * rows.length)];
       var roll = Math.random();
@@ -1770,9 +1833,9 @@
       return f.plots[i] && plotInfo(i).state === 'grow';
     });
     if (!growing.length) return;
-    catsRpc('plaza', {}).then(function (r) {
+    catsRpc('visitors', {}).then(function (r) {
       var rows = ((r.ok && r.rows) || []).filter(function (c) {
-        return c.kind === 'pixel' && c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name);
+        return (c.kind === 'pixel' || c.kind === 'custom') && c.owner_nick !== (SAVE.cloud.nick || SAVE.user.name);
       });
       if (!rows.length) return;
       var cat = rows[Math.floor(Math.random() * rows.length)];
@@ -2236,13 +2299,9 @@
     if (aiBtn) { aiBtn.disabled = false; aiBtn.textContent = '生成（10💎）'; }
     var cuBtn = $('tierCustomBtn');
     if (cuBtn) {
-      var month = new Date().toISOString().slice(0, 7);
-      var used = SAVE.customGenMonth === month;
       var hasCuReq = myCats.some(function (c) { return c.kind === 'custom' && c.status === 'pending'; });
-      if (hasCuReq) { cuBtn.disabled = true; cuBtn.textContent = '排队生成中'; }
-      else if (used) { cuBtn.disabled = true; cuBtn.textContent = '本月已用'; }
-      else if ((SAVE.user.gems || 0) < 30) { cuBtn.disabled = true; cuBtn.textContent = '星钻不足'; }
-      else { cuBtn.disabled = false; cuBtn.textContent = '申请（30💎）'; }
+      if (hasCuReq) { cuBtn.disabled = true; cuBtn.textContent = '绘制中'; }
+      else { cuBtn.disabled = false; cuBtn.textContent = '定制（100💎）'; }
     }
   }
 
@@ -2276,25 +2335,16 @@
   function requestCustomCat() {
     var cat = needPhotoCat();
     if (!cat) return;
-    var month = new Date().toISOString().slice(0, 7);
-    if (SAVE.customGenMonth === month) { toast('本月已经用过了'); return; }
-    if ((SAVE.user.gems || 0) < 30) { toast('星钻不够，去充值区看看'); openPay && openPay(); return; }
-    if (!confirm('用 30 星钻申请一次自定义生成？（本月限 1 次）')) return;
-    SAVE.user.gems -= 30;
-    SAVE.customGenMonth = month;
-    scheduleSync();
-    showLoading && showLoading('⏳ 提交申请…');
-    catsRpc('submit', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（自定义）', image: cat.image, kind: 'custom' }).then(function (r) {
-      hideLoading && hideLoading();
-      if (r && r.ok) {
-        toast('申请成功！小光会尽快安排');
-        loadMyCats();
-      } else {
-        SAVE.user.gems += 30;
-        SAVE.customGenMonth = '';
-        scheduleSync();
-        toast('申请失败，星钻已退回：' + (r && r.error || ''));
-      }
+    if (!confirm('用 100 星钻给「' + cat.name + '」定制 AI 形象？不限次数，小光会用 AI 按你家猫的样子绘制')) return;
+    spendGems(100, '自定义形象', function () {
+      showLoading('⏳ 提交申请…');
+      catsRpc('submit', { owner_nick: SAVE.cloud.nick || SAVE.user.name, name: cat.name + '（自定义）', image: cat.image, kind: 'custom' }).then(function (r) {
+        hideLoading();
+        if (r && r.ok) {
+          toast('申请成功！小光会尽快绘制');
+          loadMyCats();
+        } else toast('申请失败：' + (r && r.error || ''));
+      });
     });
   }
 
@@ -2395,7 +2445,7 @@
       openAdmin: openAdmin, closeAdmin: closeAdmin, adminLogin: adminLogin,
       admMark: admMark, admPay: admPay, admCat: admCat, admCatAi: admCatAi,
       admTabSwitch: admTabSwitch, adminLogout: adminLogout,
-      admPlazaSet: admPlazaSet, admPlazaDel: admPlazaDel, admUserSave: admUserSave,
+      admPlazaSet: admPlazaSet, admPlazaDel: admPlazaDel, admUserSave: admUserSave, admZoom: admZoom,
       farmPlant: farmPlant, farmDoPlant: farmDoPlant, farmWater: farmWater, farmHarvest: farmHarvest,
       uploadCat: uploadCat, pickCatFilter: pickCatFilter, requestAiCat: requestAiCat, requestCustomCat: requestCustomCat,
       likeCat: likeCat, farmCatWater: farmCatWater, loadMyCats: loadMyCats,

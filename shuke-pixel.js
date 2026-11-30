@@ -175,7 +175,7 @@
     root.id = 'skPixelPet';
     root.innerHTML =
       '<div class="px-bubble" id="pxBubble"></div>' +
-      '<img class="px-img" id="pxImg" src="' + cat.image + '" alt="' + esc(cat.name) + '">' +
+      '<img class="px-img" id="pxImg" draggable="false" src="' + cat.image + '" alt="' + esc(cat.name) + '">' +
       '<div class="px-panel" id="pxPanel">' +
         '<div class="px-panel-hd">' +
           '<div class="px-panel-name">🐾 ' + esc(cat.name) + ' · 像素版</div>' +
@@ -202,11 +202,12 @@
 
     var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
     imgEl.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); // 阻止浏览器原生图片拖拽
       dragging = true; moved = false;
       sx = e.clientX; sy = e.clientY;
       var r = root.getBoundingClientRect();
       ox = r.left; oy = r.top;
-      imgEl.setPointerCapture(e.pointerId);
+      try { imgEl.setPointerCapture(e.pointerId); } catch (err) {}
     });
     imgEl.addEventListener('pointermove', function (e) {
       if (!dragging) return;
