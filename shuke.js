@@ -333,7 +333,7 @@
   function playsLeft() { return Math.max(0, CONFIG.playDailyMax - SAVE.play.games); }
   /* 积分统一入口：加分时累计历史总分（排行榜用） */
   function addPoints(n) {
-    addPoints(n);
+    SAVE.user.points += n;
     if (n > 0) SAVE.user.totalPoints = (SAVE.user.totalPoints || 0) + n;
   }
 
