@@ -123,7 +123,7 @@ body::before{
 @keyframes heartUp{0%{opacity:0;transform:translateY(0) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-90px) scale(1.3)}}
 
 .sk-name-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:2px}
-.sk-name{font-size:20px;font-weight:800;letter-spacing:.5px}
+.sk-name{font-size:20px;font-weight:800;letter-spacing:.5px;cursor:pointer}
 .sk-lv{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,var(--gold),#FF9C3E);color:#2A1500}
 .sk-exp{position:relative;height:10px;border-radius:999px;background:rgba(255,255,255,.08);margin:18px 26px 0}
 .sk-exp-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s;box-shadow:0 0 14px rgba(77,227,255,.6)}
@@ -301,6 +301,14 @@ body::before{
 .sk-me-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07);font-size:13px}
 .sk-me-row:last-of-type{border-bottom:none}
 .sk-me-row span{color:var(--ts);font-size:12px}
+.sk-me-nick{display:flex;align-items:center;gap:8px;max-width:70%}
+.sk-me-nick b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sk-me-edit{
+  flex:none;font-family:inherit;font-size:10px;line-height:1.5;padding:3px 8px;border-radius:999px;
+  color:#CDB4FF;background:rgba(155,107,255,.16);border:1px solid rgba(155,107,255,.45);
+  cursor:pointer;transition:transform .15s,background .15s;
+}
+.sk-me-edit:active{transform:scale(.94);background:rgba(155,107,255,.3)}
 .sk-me-actions{display:flex;gap:10px;margin-top:12px}
 .sk-me-actions .sk-btn{flex:1}
 .sk-card.tip b{display:block;font-size:13px;margin-bottom:6px}
@@ -464,9 +472,9 @@ body::before{
 .sk-adm-status{font-size:10px;color:var(--ts);flex:none}
 
 /* ===== 开箱卡片（十连翻牌） ===== */
-.sk-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 16px;position:relative}
+.sk-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 16px;position:relative}
 .sk-card-mini{
-  border-radius:10px;padding:8px 4px;text-align:center;background:rgba(255,255,255,.05);border:1px solid;
+  border-radius:10px;padding:8px 4px;text-align:center;background:rgba(255,255,255,.05);border:1px solid;min-width:0;
   animation:cardFlip .5s both cubic-bezier(.2,1.4,.4,1);transform-style:preserve-3d;
 }
 @keyframes cardFlip{from{opacity:0;transform:rotateY(90deg) scale(.6)}to{opacity:1;transform:rotateY(0) scale(1)}}
@@ -580,3 +588,5 @@ body::before{
 .sk-idle-bar{grid-column:1/-1}
 .sk-idle #skIdleBtn{grid-row:2;grid-column:2;margin:0;padding:8px 14px;font-size:12px}
 .sk-plaza-entry{position:absolute;right:12px;top:12px;z-index:4;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#F2ECFF;font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+
+.sk-rank-note{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:rgba(255,194,75,.1);border:1px solid rgba(255,194,75,.25);font-size:11px;color:#FFC24B;text-align:center}

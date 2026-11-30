@@ -61,7 +61,7 @@
     </div>
 
     <div class="sk-name-row">
-      <span class="sk-name" id="skName">小粉丝</span>
+      <span class="sk-name" id="skName" onclick="SK.openRename()" title="点一下改名字">小粉丝</span>
       <span class="sk-lv" id="skLevel">Lv.1</span>
     </div>
     <div class="sk-exp"><div class="sk-exp-fill" id="skExpBar"></div><span id="skExpText">0/80</span></div>
@@ -151,7 +151,7 @@
       </div>
       <button class="sk-btn ghost sk-gacha-recharge" onclick="SK.openPay()">💎 充值（装修中）· 星钻 <b id="skGemsMini">0</b></button>
       <div class="sk-pity">
-        <div class="sk-pity-txt">距传说保底 <b id="skPity">60</b> 抽 · 十连保底史诗</div>
+        <div class="sk-pity-txt">距传说保底 <b id="skPity">60</b> 抽 · 十连保底史诗 + 必出种子</div>
         <div class="sk-pity-bar"><div id="skPityBar"></div></div>
       </div>
       <div class="sk-gacha-stat">已开 <b id="skOpened">0</b> 次 · 图鉴 <b id="skColPct">0%</b></div>
@@ -168,11 +168,12 @@
 
   <!-- 排行 -->
   <section class="sk-page" id="sk-page-rank">
+    <div class="sk-rank-note">🏆 按「累计积分」排名，兑换应援物不会掉名次</div>
     <div class="sk-rank-hero">
       <div class="sk-rank-my">
         <div class="sk-rank-my-label">我的名次</div>
         <div class="sk-rank-my-no" id="skMyRank">—</div>
-        <div class="sk-rank-my-pts"><b id="skMyPts">0</b> 积分</div>
+        <div class="sk-rank-my-pts"><b id="skMyPts">0</b> 累计积分</div>
       </div>
       <div class="sk-rank-total">全服 <b id="skTotalPlayers">0</b> 位铲屎官</div>
     </div>
@@ -206,12 +207,13 @@
     <div class="sk-card tip">
       <b>怎么玩</b>
       <p>种下种子，每 4 小时可以浇一次水（每次 +1 小时生长）。超过 12 小时没浇水会蔫，救回来只有一半收成。金南瓜产「彩虹露水」，攒 10 个可以换任意皮肤碎片 ×5。</p>
+      <p>🌱 种子领取：每日签到送 🌿×2 🥕×1（连签满 3 天起多送 🌿×1，每满 7 天送 🎃×1）；开箱每次有 25% 开出种子，十连必出一份。</p>
     </div>
   </section>
 
   <section class="sk-page" id="sk-page-me">
     <div class="sk-card">
-      <div class="sk-me-row"><span>昵称</span><b id="skMeName">本地玩家</b></div>
+      <div class="sk-me-row"><span>昵称</span><div class="sk-me-nick"><b id="skMeName">本地玩家</b><button class="sk-me-edit" onclick="SK.openRename()">✏️ 改名</button></div></div>
       <div class="sk-me-row"><span>等级</span><b id="skMeLevel">Lv.1</b></div>
       <div class="sk-me-row"><span>积分</span><b id="skMePoints">0</b></div>
       <div class="sk-me-row"><span>星钻</span><b id="skMeGems">0</b></div>
@@ -283,6 +285,19 @@
     <div class="sk-auth-err" id="skAuthErr"></div>
     <button class="sk-btn primary" id="skAuthSubmit" onclick="SK.submitAuth()">登录</button>
     <button class="sk-link" onclick="SK.closeAuth()">先随便玩玩</button>
+  </div>
+</div>
+
+<!-- 改名 -->
+<div class="sk-modal" id="skRenameModal">
+  <div class="sk-modal-box sk-auth-box">
+    <button class="sk-modal-x" onclick="SK.closeRename()">✕</button>
+    <div class="sk-auth-ico">✏️</div>
+    <h3>改个名字</h3>
+    <p class="sk-auth-sub" id="skRenameSub">2~12 个字</p>
+    <input id="skRenameInput" maxlength="12" placeholder="新昵称（2~12 字）">
+    <div class="sk-auth-err" id="skRenameErr"></div>
+    <button class="sk-btn primary" id="skRenameBtn" onclick="SK.submitRename()">保存</button>
   </div>
 </div>
 

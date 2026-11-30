@@ -128,7 +128,7 @@
       ctx.restore();
       return;
     }
-    ctx.font = Math.round(size * 0.8) + 'px serif';
+    ctx.font = Math.round(size * 0.8) + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(skin.emoji, cx, cy);
@@ -275,7 +275,7 @@
       SAVE.user.exp -= expNeed(SAVE.user.level);
       SAVE.user.level++;
       up++;
-      SAVE.user.points += 10;
+      addPoints(10);
     }
     if (up > 0) {
       toast('🎉 升级啦！Lv.' + SAVE.user.level + '（+' + (up * 10) + ' 积分）');
@@ -293,6 +293,8 @@
   }
   function idleRate() { return CONFIG.idleRateBase * (1 + streakBonus()) * (1 + skinBonus()); }
   function idleCap() { return CONFIG.idleCapBase + (SAVE.user.level - 1) * CONFIG.idleCapPerLevel; }
+  if (typeof SAVE.user.totalPoints !== 'number') SAVE.user.totalPoints = SAVE.user.points;
+
   function tickIdle() {
     var now = Date.now();
     var hours = Math.min((now - SAVE.idle.at) / 3600000, CONFIG.idleMaxHours);
@@ -302,6 +304,11 @@
     }
   }
   function playsLeft() { return Math.max(0, CONFIG.playDailyMax - SAVE.play.games); }
+  /* 积分统一入口：加分时累计历史总分（排行榜用） */
+  function addPoints(n) {
+    addPoints(n);
+    if (n > 0) SAVE.user.totalPoints = (SAVE.user.totalPoints || 0) + n;
+  }
 
   /* ================= 云端存档 ================= */
   function scheduleSync() {
@@ -320,7 +327,8 @@
       p_level: SAVE.user.level,
       p_skin: SAVE.shuke.skin,
       p_best: SAVE.play.bestCombo || 0,
-      p_opens: SAVE.gacha.opened || 0
+      p_opens: SAVE.gacha.opened || 0,
+      p_total_points: SAVE.user.totalPoints || SAVE.user.points
     }).then(function (r) {
       syncing = false;
       var d = r && r.data;
@@ -370,11 +378,13 @@
     var coins = 30 + Math.min(SAVE.checkin.streak, 10) * 10;
     var pts = 10 + Math.min(SAVE.checkin.streak, 10) * 2;
     SAVE.user.coins += coins;
-    SAVE.user.points += pts;
+    addPoints(pts);
     SAVE.user.food += 1;
+    var seeds = checkinSeeds(SAVE.checkin.streak);
+    grantSeeds(seeds);
     if (SAVE.checkin.streak % 7 === 0) { SAVE.user.coins += 100; toast('连签 7 天！额外 +100 🧶'); }
     scheduleSync();
-    toast('签到成功 +' + coins + '🧶 +' + pts + '⭐（连签 ' + SAVE.checkin.streak + ' 天）');
+    toast('签到成功 +' + coins + '🧶 +' + pts + '⭐ ' + seedText(seeds) + '（连签 ' + SAVE.checkin.streak + ' 天）');
     if (window.ShukePet) window.ShukePet.gameNotify('checkin');
     return true;
   }
@@ -401,7 +411,7 @@
     if (!taskDone(t)) { toast('还没完成哦'); return; }
     SAVE.tasks.claimed[id] = true;
     SAVE.user.coins += t.coins;
-    SAVE.user.points += t.pts;
+    addPoints(t.pts);
     scheduleSync();
     toast('任务奖励 +' + t.coins + '🧶 +' + t.pts + '⭐');
     renderTasks();
@@ -415,7 +425,7 @@
     SAVE.user.coins += CONFIG.petCoins;
     SAVE.tasks.progress.pet = SAVE.pet.count;
     addExp(CONFIG.petExp);
-    SAVE.user.points += 1;
+    addPoints(1);
     scheduleSync();
     animCat('pet');
     heart();
@@ -427,7 +437,7 @@
     if (SAVE.user.food < CONFIG.feedFoodCost) { toast('猫粮不够啦，开箱或签到能拿到'); return; }
     SAVE.user.food -= CONFIG.feedFoodCost;
     addExp(CONFIG.feedExp);
-    SAVE.user.points += 2;
+    addPoints(2);
     scheduleSync();
     animCat('feed');
     heart();
@@ -510,8 +520,9 @@
       return { type: 'food', qty: 2, emoji: '🍖', name: '猫粮 x2', rarity: 'rare' };
     }
     var n = Math.random();
-    if (n < 0.35) return { type: 'coins', qty: 30 + Math.floor(Math.random() * 31), emoji: '🧶', name: '猫毛球', rarity: 'normal' };
-    if (n < 0.6) return { type: 'food', qty: 1, emoji: '🍖', name: '猫粮 x1', rarity: 'normal' };
+    if (n < 0.30) return { type: 'coins', qty: 30 + Math.floor(Math.random() * 31), emoji: '🧶', name: '猫毛球', rarity: 'normal' };
+    if (n < 0.50) return { type: 'food', qty: 1, emoji: '🍖', name: '猫粮 x1', rarity: 'normal' };
+    if (n < 0.75) return rollSeedDrop(1, 2);
     var e = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
     return { type: 'shard', id: e.id, emoji: e.emoji, name: e.name + '碎片', qty: 2, rarity: 'normal' };
   }
@@ -519,6 +530,7 @@
   function applyDrop(d) {
     if (d.type === 'coins') SAVE.user.coins += d.qty;
     else if (d.type === 'food') SAVE.user.food += d.qty;
+    else if (d.type === 'seeds') addSeed(d.crop, d.qty);
     else {
       SAVE.shuke.shards[d.id] = (SAVE.shuke.shards[d.id] || 0) + d.qty;
       var meta = findMeta(d.id);
@@ -550,8 +562,13 @@
       var bonus = { type: 'shard', id: 's_03', emoji: '🌸', name: '樱花碎片', qty: 2, rarity: 'epic' };
       applyDrop(bonus); drops.push(bonus); best = 'epic';
     }
+    // 十连保底：至少一份种子（没抽到的补 🥕×3）
+    if (n === 10 && !drops.some(function (d) { return d.type === 'seeds'; })) {
+      var seedBonus = rollSeedDrop(3, 3);
+      applyDrop(seedBonus); drops.push(seedBonus);
+    }
     SAVE.gacha.opened += n;
-    SAVE.user.points += n * 2;
+    addPoints(n * 2);
     SAVE.tasks.progress.open = (SAVE.tasks.progress.open || 0) + 1;
     scheduleSync();
     burstBox();
@@ -692,12 +709,12 @@
           '<div class="sk-rank-no' + (p.rank <= 3 ? ' top' : '') + '">' + medal + '</div>' +
           '<div class="sk-rank-av">' + skin.emoji + '</div>' +
           '<div class="sk-rank-name">' + esc(p.nickname) + '<span class="sk-rank-lv">Lv.' + p.level + '</span></div>' +
-          '<div class="sk-rank-pts">' + nfmt(p.points) + '</div>' +
+          '<div class="sk-rank-pts">' + nfmt(p.total_points || p.points) + '</div>' +
         '</div>';
       }).join('');
       $('skTotalPlayers').textContent = nfmt(d.total);
       $('skMyRank').textContent = myRank ? ('#' + myRank) : '—';
-      $('skMyPts').textContent = nfmt(SAVE.user.points);
+      $('skMyPts').textContent = nfmt(SAVE.user.totalPoints || SAVE.user.points);
       $('skRankHint').textContent = myRank ? ('我的名次 #' + myRank) : '登录后上榜';
     }).catch(function () {
       if (box) box.innerHTML = '<div class="sk-loading">榜单加载失败</div>';
@@ -977,7 +994,7 @@
 
   function renderRank() {
     $('skMyRank').textContent = myRank ? ('#' + myRank) : '—';
-    $('skMyPts').textContent = nfmt(SAVE.user.points);
+    $('skMyPts').textContent = nfmt(SAVE.user.totalPoints || SAVE.user.points);
     $('skTotalPlayers').textContent = nfmt(serverTotal);
   }
 
@@ -1042,18 +1059,24 @@
       var isToday = i === d.getDate();
       grid += '<div class="sk-day' + (done ? ' done' : '') + (isToday ? ' today' : '') + '">' + i + '</div>';
     }
-    var coins = 20 + Math.min((SAVE.checkin.streak || 0) + 1, 10) * 5;
-    var pts = 5 + Math.min((SAVE.checkin.streak || 0) + 1, 10) * 2;
+    // 预览按「真实连签」推算，与实际发放保持一致
+    var yd = new Date(Date.now() - 86400000);
+    var yKey = yd.getFullYear() + '-' + pad(yd.getMonth() + 1) + '-' + pad(yd.getDate());
+    var nextStreak = (SAVE.checkin.last === yKey) ? (SAVE.checkin.streak || 0) + 1 : 1;
+    var coins = 30 + Math.min(nextStreak, 10) * 10;
+    var pts = 10 + Math.min(nextStreak, 10) * 2;
+    var seedPrev = checkinSeeds(nextStreak);
     openSheet('📅 每日签到',
       '<div class="sk-reward-row">' +
         '<div class="sk-reward"><b>+' + coins + '</b><small>猫毛球</small></div>' +
         '<div class="sk-reward"><b>+' + pts + '</b><small>积分</small></div>' +
         '<div class="sk-reward"><b>+1</b><small>猫粮</small></div>' +
+        '<div class="sk-reward"><b style="font-size:12px">' + seedMini(seedPrev) + '</b><small>种子</small></div>' +
       '</div>' +
       '<div class="sk-checkin-grid">' + grid + '</div>' +
       '<button class="sk-btn primary" style="width:100%" ' + (canCheckin() ? '' : 'disabled') + ' onclick="SK.checkin()">' +
-        (canCheckin() ? '签 · 连签第 ' + ((SAVE.checkin.streak || 0) + 1) + ' 天' : '今日已签到 ✅') + '</button>' +
-      '<p style="font-size:11px;color:var(--ts);text-align:center;margin-top:10px">连签 +10% 产出，断签从 1 重来</p>');
+        (canCheckin() ? '签 · 连签第 ' + nextStreak + ' 天' : '今日已签到 ✅') + '</button>' +
+      '<p style="font-size:11px;color:var(--ts);text-align:center;margin-top:10px;line-height:1.7">连签 +10% 产出；连签满 3 天起多送 🌿×1，每满 7 天再送 🎃×1；断签从 1 重来</p>');
   }
 
   function renderTasks() {
@@ -1144,7 +1167,7 @@
     var coins = Math.round(G.score * 3 * (1 + streakBonus() * 0.5));
     var pts = Math.max(1, Math.round(G.score / 20));
     SAVE.user.coins += coins;
-    SAVE.user.points += pts;
+    addPoints(pts);
     SAVE.play.games++;
     SAVE.play.best = Math.max(SAVE.play.best || 0, G.score);
     SAVE.play.bestCombo = Math.max(SAVE.play.bestCombo || 0, G.maxCombo || 0);
@@ -1231,7 +1254,7 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.sin(it.rot) * 0.25);
-      ctx.font = (34 * G.dpr) + 'px serif';
+      ctx.font = (34 * G.dpr) + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       var glyph = it.type === 'bomb' ? '💣' : it.type === 'fish' ? '🐟' : it.type === 'star' ? '⭐' : '🧶';
@@ -1412,6 +1435,60 @@
     if (!silent) toast('已退出登录，存档还在本机');
   }
 
+  /* ================= 改名 ================= */
+  function currentNick() { return (token && SAVE.cloud.nick) ? SAVE.cloud.nick : SAVE.user.name; }
+
+  function openRename() {
+    var cur = currentNick() || '';
+    $('skRenameInput').value = (cur === '小粉丝' || cur === '本地玩家') ? '' : cur;
+    $('skRenameErr').textContent = '';
+    $('skRenameSub').textContent = token
+      ? '改名会同步到云端排行榜'
+      : '只改这台设备上的名字';
+    $('skRenameBtn').disabled = false;
+    $('skRenameBtn').textContent = '保存';
+    $('skRenameModal').classList.add('show');
+    setTimeout(function () { try { $('skRenameInput').focus(); } catch (e) {} }, 60);
+  }
+
+  function closeRename() { $('skRenameModal').classList.remove('show'); }
+
+  function submitRename() {
+    var err = $('skRenameErr'), btn = $('skRenameBtn');
+    var nick = ($('skRenameInput').value || '').replace(/\s+/g, ' ').trim();
+    if (nick.length < 2 || nick.length > 12) { err.textContent = '昵称要 2~12 个字'; return; }
+    if (nick === currentNick()) { err.textContent = '和现在的名字一样哦'; return; }
+
+    // 本地模式：直接改本机存档
+    if (!token) {
+      SAVE.user.name = nick;
+      saveLocal(SAVE);
+      closeRename(); renderHome(); renderMe();
+      toast('名字改好啦：' + nick);
+      return;
+    }
+
+    if (!window.sb) { err.textContent = '还没连上云端，稍后再试'; return; }
+    err.textContent = '';
+    btn.disabled = true; btn.textContent = '保存中…';
+    window.sb.rpc('shuke_rename', { p_token: token, p_nick: nick }).then(function (r) {
+      btn.disabled = false; btn.textContent = '保存';
+      var d = r && r.data;
+      if (!d || !d.ok) { err.textContent = (d && d.error) || '改名失败，稍后再试'; return; }
+      SAVE.user.name = d.nickname;
+      SAVE.cloud.nick = d.nickname;
+      saveLocal(SAVE);
+      closeRename();
+      renderAll();
+      loadMyCats();
+      loadLeaderboard();
+      toast('名字改好啦：' + d.nickname);
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = '保存';
+      err.textContent = (e && e.message) || '网络不太顺，稍后再试';
+    });
+  }
+
 
   /* ================= 菜园（demo，本机存档） ================= */
   var CROPS = {
@@ -1425,6 +1502,52 @@
   var WATER_BOOST = 3600000;
 
   function farm() { SAVE.farm = SAVE.farm || { plots: [null, null, null, null], seeds: { mint: 3, carrot: 1, pumpkin: 0 }, dew: 0 }; return SAVE.farm; }
+
+  /* ---------- 种子产出（签到 / 开箱共用） ---------- */
+  var SEED_META = {
+    mint:    { name: '猫薄荷种子', icon: '🌿' },
+    carrot:  { name: '小萝卜种子', icon: '🥕' },
+    pumpkin: { name: '金南瓜种子', icon: '🎃' }
+  };
+
+  function addSeed(id, n) {
+    var f = farm();
+    f.seeds[id] = (f.seeds[id] || 0) + (n || 1);
+    return f.seeds[id];
+  }
+
+  /** { mint:2, carrot:1 } → "🌿×2 🥕×1"，用于提示文案 */
+  function seedText(map) {
+    return Object.keys(map).filter(function (k) { return map[k] > 0; })
+      .map(function (k) { return SEED_META[k].icon + '×' + map[k]; }).join(' ');
+  }
+
+  /** 紧凑写法 "🌿2 🥕1"，用于窄格子 */
+  function seedMini(map) {
+    return Object.keys(map).filter(function (k) { return map[k] > 0; })
+      .map(function (k) { return SEED_META[k].icon + map[k]; }).join(' ');
+  }
+
+  /** 签到种子规则：基础 🌿×2 🥕×1；连签满 3 天起 +🌿×1；每满 7 天 +🎃×1 */
+  function checkinSeeds(streak) {
+    var s = streak || 1;
+    var out = { mint: 2, carrot: 1 };
+    if (s >= 3) out.mint += 1;
+    if (s % 7 === 0) out.pumpkin = 1;
+    return out;
+  }
+
+  function grantSeeds(map) {
+    Object.keys(map).forEach(function (k) { if (map[k] > 0) addSeed(k, map[k]); });
+  }
+
+  /** 开箱种子：🌿60% / 🥕30% / 🎃10% */
+  function rollSeedDrop(minQty, maxQty) {
+    var r = Math.random();
+    var id = r < 0.6 ? 'mint' : (r < 0.9 ? 'carrot' : 'pumpkin');
+    var qty = minQty + Math.floor(Math.random() * (maxQty - minQty + 1));
+    return { type: 'seeds', crop: id, emoji: SEED_META[id].icon, name: SEED_META[id].name, qty: qty, rarity: 'normal' };
+  }
 
   function plotInfo(i) {
     var p = farm().plots[i];
@@ -1537,7 +1660,7 @@
     var coins = Math.round((c.coins[0] + Math.random() * (c.coins[1] - c.coins[0])) * (wilted ? 0.5 : 1));
     var pts = Math.round(c.pts * (wilted ? 0.5 : 1));
     SAVE.user.coins += coins;
-    SAVE.user.points += pts;
+    addPoints(pts);
     f.dew += c.dew;
     f.plots[i] = null;
     scheduleSync();
@@ -1862,6 +1985,7 @@
       startGame: startGame,
       openAuth: openAuth, closeAuth: closeAuth, authMode: setAuthMode,
       submitAuth: submitAuth, logout: logout,
+      openRename: openRename, closeRename: closeRename, submitRename: submitRename,
       loadLeaderboard: loadLeaderboard,
       openPay: openPay, closePay: closePay, pickPack: pickPack, submitPay: submitPay,
       openAdmin: openAdmin, closeAdmin: closeAdmin, adminLogin: adminLogin,
@@ -1877,6 +2001,7 @@
     $('skTabLogin').onclick = function () { setAuthMode('login'); };
     $('skTabReg').onclick = function () { setAuthMode('register'); };
     $('skAuthPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitAuth(); });
+    $('skRenameInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitRename(); });
     $('skCat').addEventListener('click', doPet);
 
     bindGameInput();
@@ -1926,7 +2051,7 @@
       if (SAVE.play.chatRewardDate === t) return false;
       SAVE.play.chatRewardDate = t;
       SAVE.user.coins += 15;
-      SAVE.user.points += 5;
+      addPoints(5);
       scheduleSync();
       renderHome();
       return true;
